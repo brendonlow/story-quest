@@ -1,0 +1,91 @@
+/* Story Quest: Picture It! styles (see js/games/picture.js). Classes are prefixed pic-. */
+
+.pic-layout { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.pic-left { flex: none; width: 320px; padding: 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+.pic-left-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pic-sents { display: flex; flex-direction: column; gap: 4px; }
+.pic-sent { margin: 0; padding: 4px 10px; border: 3px solid transparent; border-radius: 14px; font-size: 22px; line-height: 1.25; font-weight: 700; transition: background .2s; }
+.pic-sent.is-selected { animation: sq-pop .35s ease-out; }
+.pic-left .read-btn { min-height: 60px; padding: 0 18px; font-size: 18px; }
+
+.pic-right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.pic-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+
+/* ---------- scene ---------- */
+.pic-scene {
+  --u: 6px; position: relative; flex: none; border: 3px solid var(--ink); border-radius: 20px;
+  box-shadow: 0 6px 0 rgba(31, 42, 68, .15); background: #fff;
+}
+.pic-bg { position: absolute; inset: 0; border-radius: 17px; overflow: hidden; }
+.pic-bg::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+
+.bg-day .pic-bg { background:
+  radial-gradient(ellipse 14% 7% at 18% 14%, rgba(255, 255, 255, .9), transparent 70%),
+  radial-gradient(ellipse 12% 6% at 64% 22%, rgba(255, 255, 255, .85), transparent 70%),
+  linear-gradient(180deg, #8AD7FF 0, #CDEFFF 62%, #6FCF7A 62%, #4DB863 100%); }
+
+.bg-night .pic-bg { background:
+  radial-gradient(circle at 8% 9%, #fff 0 1.5px, transparent 2.6px), radial-gradient(circle at 22% 30%, #fff 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 38% 8%, #fff 0 1.8px, transparent 2.8px), radial-gradient(circle at 60% 28%, #fff 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 66% 6%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 90% 30%, #fff 0 1.6px, transparent 2.6px),
+  radial-gradient(circle at 14% 48%, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle at 44% 44%, #fff 0 1.4px, transparent 2.4px),
+  radial-gradient(circle at 94% 8%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 54% 18%, #fff 0 1px, transparent 2px),
+  linear-gradient(180deg, #141A58 0, #35307D 62%, #2C7A58 62%, #1E5C43 100%); }
+
+.bg-sea .pic-bg { background: linear-gradient(180deg, #A9E5FF 0, #E4F7FF 38%, #2AAACB 38%, #1A84AE 100%); }
+.bg-sea .pic-bg::after { top: 38%; background: radial-gradient(circle at 14px 12px, transparent 0 9px, rgba(255, 255, 255, .15) 9.5px 11px, transparent 11.5px) 0 0 / 44px 30px; }
+
+.bg-space .pic-bg { background:
+  radial-gradient(circle at 10% 8%, #fff 0 1.5px, transparent 2.6px), radial-gradient(circle at 36% 18%, #fff 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 58% 6%, #fff 0 1.8px, transparent 2.8px), radial-gradient(circle at 84% 20%, #fff 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 96% 8%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 48% 50%, #fff 0 1.2px, transparent 2.2px),
+  radial-gradient(circle at 6% 44%, #fff 0 1.4px, transparent 2.4px), radial-gradient(circle at 80% 44%, #fff 0 1px, transparent 2px),
+  radial-gradient(circle at 24% 62%, #fff 0 1px, transparent 2px),
+  linear-gradient(180deg, #0A0928 0, #2A1763 66%); }
+.bg-space .pic-bg::after { top: 66%; border-top: 4px solid #8D87A8; background:
+  radial-gradient(ellipse 7% 9% at 18% 40%, rgba(80, 74, 110, .35), transparent 70%), radial-gradient(ellipse 9% 10% at 60% 70%, rgba(80, 74, 110, .35), transparent 70%),
+  radial-gradient(ellipse 5% 7% at 88% 35%, rgba(80, 74, 110, .35), transparent 70%), #B9B4CB; }
+
+
+.pic-anchor { position: absolute; transform: translate(-50%, -50%); line-height: 1; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .25)); }
+
+.pic-slot {
+  position: absolute; width: calc(var(--u) * 12); height: calc(var(--u) * 12); transform: translate(-50%, -50%);
+  border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .16);
+  box-shadow: 0 0 0 2px rgba(31, 42, 68, .28); display: flex; align-items: center; justify-content: center;
+  transition: opacity .6s, background .15s, transform .15s;
+}
+.pic-slot.has-sticker { border-color: transparent; background: transparent; box-shadow: none; }
+.pic-slot.is-over { background: rgba(255, 210, 63, .5); border-style: solid; border-color: #fff; transform: translate(-50%, -50%) scale(1.12); }
+
+/* ---------- stickers ---------- */
+.pic-sticker {
+  width: 72px; height: 72px; flex: none; border-radius: 50%; background: #fff; border: 3px solid var(--ink);
+  display: flex; align-items: center; justify-content: center; font-size: 52px; line-height: 1;
+  cursor: grab; touch-action: none; position: relative; box-shadow: 0 4px 0 rgba(31, 42, 68, .18);
+}
+.pic-sticker.in-scene { width: 100%; height: 100%; font-size: calc(var(--u) * 9.4); background: transparent; border-color: transparent; box-shadow: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .35)); }
+.pic-sticker.is-selected { transform: translateY(-5px); }
+.pic-sticker.is-right { border-style: solid !important; border-color: var(--leaf) !important; filter: none; }
+.pic-sticker.is-dragging { cursor: grabbing; }
+
+.pic-bar { flex: none; display: flex; gap: 10px; align-items: center; }
+.pic-tray { flex: 1; min-width: 0; min-height: 98px; padding: 8px 10px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: var(--radius); background: var(--paper); }
+.pic-tray.is-over { background: var(--sun-soft); }
+.pic-tada { flex: none; padding: 0 18px; }
+
+/* ---------- win ---------- */
+.pic-scene.is-done .pic-slot:not(.has-sticker) { opacity: 0; }
+.pic-scene.is-party { animation: pic-party .9s ease-in-out 2; }
+.pic-scene.is-party .pic-sticker.in-scene { animation: pic-hop .55s ease-in-out infinite; }
+.pic-scene.is-party .pic-slot:nth-of-type(2n) .pic-sticker { animation-delay: .15s; }
+@keyframes pic-party { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-1.4deg) scale(1.03); } 75% { transform: rotate(1.4deg) scale(1.03); } }
+@keyframes pic-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+
+/* ---------- portrait: sentences on top, scene below ---------- */
+@media (max-aspect-ratio: 1/1) {
+  .pic-layout { flex-direction: column; gap: 12px; }
+  .pic-left { width: auto; padding: 12px 14px; gap: 8px; }
+  .pic-left-head { flex-direction: row; align-items: center; justify-content: space-between; }
+  .pic-sent { font-size: 20px; padding: 3px 10px; }
+}
