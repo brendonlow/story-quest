@@ -104,11 +104,13 @@
       var goBtn = el('button', { class: 'btn btn-primary dt-go', type: 'button', disabled: true, dataset: { act: 'dt-go' }, text: 'That’s my clue!', onClick: onGo });
       var solvedBox = el('div', { class: 'dt-solved panel anim-pop', hidden: true });
 
-      var story = el('div', 'dt-story panel panel-soft' + (round.sentences.length > 5 ? ' is-dense' : ''));
+      // The sentence list is the flexible part: it shrinks and scrolls inside the panel while the question and buttons stay put.
+      var list = SQ.ui.scroller(el('div', 'dt-list'));
+      var story = el('div', 'dt-story panel panel-soft' + (round.sentences.length > 5 ? ' is-dense' : ''), [list]);
       round.sentences.forEach(function (s, i) {
         var row = el('button', { class: 'dt-row story-text', type: 'button', dataset: { i: i }, onClick: function () { onRow(i); } }, [el('span', { class: 'dt-row-text', text: s })]);
         rows.push(row);
-        story.appendChild(row);
+        list.appendChild(row);
       });
 
       var fox = el('div', 'dt-fox', [el('span', { class: 'dt-fox-face', text: '🦊' }), el('span', { class: 'dt-glass', text: '🔍' })]);

@@ -71,9 +71,9 @@
     ]);
     if (host.classList.contains('round-top')) {
       // Fit between the close button and the progress chip so neither is covered.
-      var kids = host.children, closeBtn = kids[0], chip = kids[kids.length - 1];
+      var kids = host.children, closeBtn = kids[0], after = kids[2]; // [close, title, story toggle?, progress chip]
       host.style.setProperty('--nl', (closeBtn.offsetLeft + closeBtn.offsetWidth + 12) + 'px');
-      host.style.setProperty('--nr', (chip.hidden ? 12 : host.clientWidth - chip.offsetLeft + 12) + 'px');
+      host.style.setProperty('--nr', (!after || after.hidden ? 12 : host.clientWidth - after.offsetLeft + 12) + 'px');
     }
     host.appendChild(n);
     // On round screens the title fades out while the bubble sits over it, then back in.
@@ -154,21 +154,66 @@
     function close() { overlay.remove(); }
     function main() {
       card.innerHTML = '';
+      card.className = 'overlay-card panel settings-card';
       var soundBtn = el('button', { class: 'btn btn-sun', type: 'button', dataset: { act: 'sound' } });
       function paint() { soundBtn.textContent = store.state.sound ? '🔊 Sound: on' : '🔇 Sound: off'; }
       paint();
       soundBtn.addEventListener('click', function () { store.setSound(!store.state.sound); paint(); tap(); });
+
+      /* Reading voice: top 6 ranked voices, the current one ticked, each with a "Try it" button. */
+      var voiceBox = el('div', 'voice-list');
+      function paintVoices() {
+        voiceBox.innerHTML = '';
+        if (!SQ.speech.supported()) { voiceBox.appendChild(el('p', { class: 'voice-none', text: "This device can't read aloud" })); return; }
+        var list = SQ.speech.voices().slice(0, 6), cur = SQ.speech.current();
+        if (!list.length) { voiceBox.appendChild(el('p', { class: 'voice-none', text: 'Looking for voices…' })); return; }
+        list.forEach(function (v, i) {
+          var tag = SQ.speech.tag(v), on = !!cur && cur.voiceURI === v.voiceURI && cur.name === v.name;
+          var pick = el('button', { class: 'voice-pick' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', dataset: { voice: i } }, [
+            el('span', { class: 'voice-tick', text: on ? '✓' : '' }),
+            el('span', { class: 'voice-name', text: SQ.speech.label(v) }),
+            tag ? el('span', { class: 'voice-tag', text: tag }) : null
+          ]);
+          pick.addEventListener('click', function () { tap(); SQ.speech.setVoice(v); paintVoices(); });
+          var tryBtn = el('button', { class: 'btn btn-ghost voice-try', type: 'button', dataset: { try: i }, text: '▶ Try it' });
+          tryBtn.addEventListener('click', function () { SQ.speech.speak("Hi! I'm your reading helper. Shall we read a story?", tryBtn, { voice: v }); });
+          voiceBox.appendChild(el('div', 'voice-row', [pick, tryBtn]));
+        });
+      }
+      paintVoices();
+      SQ.speech.voiceSubs.push({ fn: function () { if (voiceBox.isConnected) paintVoices(); }, alive: function () { return voiceBox.isConnected; } });
+
+      var speedBox = el('div', 'speed-row');
+      function paintSpeed() {
+        speedBox.innerHTML = '';
+        [['normal', 'Normal'], ['slow', 'Slower']].forEach(function (o) {
+          var on = store.state.speed === o[0];
+          var b = el('button', { class: 'btn speed-btn' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', dataset: { speed: o[0] }, text: (on ? '✓ ' : '') + o[1] });
+          b.addEventListener('click', function () { tap(); SQ.speech.setSpeed(o[0]); paintSpeed(); });
+          speedBox.appendChild(b);
+        });
+      }
+      paintSpeed();
+
       card.appendChild(el('h2', { text: 'Settings' }));
-      card.appendChild(el('div', 'settings-row', [
-        soundBtn,
-        el('button', { class: 'btn btn-ghost', type: 'button', dataset: { act: 'reset' }, text: '↺ Start again', onClick: function () { tap(); gate(); } }),
-        el('button', { class: 'btn btn-primary', type: 'button', dataset: { act: 'close' }, text: 'Done', onClick: function () { tap(); close(); } })
-      ]));
+      card.appendChild(SQ.ui.scroller(el('div', 'settings-scroll', [
+        el('div', 'settings-row', [
+          soundBtn,
+          el('button', { class: 'btn btn-ghost', type: 'button', dataset: { act: 'reset' }, text: '↺ Start again', onClick: function () { tap(); gate(); } })
+        ]),
+        el('h3', { class: 'settings-h', text: 'Reading voice' }),
+        voiceBox,
+        el('h3', { class: 'settings-h', text: 'Reading speed' }),
+        speedBox,
+        el('p', { class: 'settings-help', text: 'Want a more natural voice? On the iPad go to Settings > Accessibility > Spoken Content > Voices > English, download an Enhanced voice, then choose it here.' })
+      ])));
+      card.appendChild(el('button', { class: 'btn btn-primary settings-done', type: 'button', dataset: { act: 'close' }, text: 'Done', onClick: function () { tap(); SQ.speech.stop(); close(); } }));
     }
     function gate() {
       var a = 6 + Math.floor(Math.random() * 4), b = 5 + Math.floor(Math.random() * 5), ans = a + b;
       var opts = SQ.ui.shuffle([ans, ans + 1, ans - 1, ans + 10]);
       card.innerHTML = '';
+      card.className = 'overlay-card panel';
       card.appendChild(el('h2', { text: 'Grown-ups only' }));
       card.appendChild(el('p', { text: 'Starting again clears every star and sticker. What is ' + a + ' + ' + b + '?', dataset: { gate: '1' } }));
       var grid = el('div', 'gate-options', opts.map(function (o) {
@@ -357,7 +402,9 @@
       speak: function (text) { SQ.speech.speak(text); },
       stopSpeaking: function () { SQ.speech.stop(); },
       sfx: function (name) { SQ.audio.play(name); },
-      nudge: function (text) { showNudge(top, text); }
+      nudge: function (text) { showNudge(top, text); },
+      // Pins a control (the "📖 Story" toggle) in the round top bar, just before the progress chip. Returns a remover.
+      topAction: function (node) { top.insertBefore(node, chip); return function () { if (node.parentNode) node.remove(); }; }
     };
 
     go(screen);
@@ -408,6 +455,9 @@
     var k = ISLANDS[i].order.indexOf(type);
     openRound(i, k < 0 ? 0 : k);
   };
+  // debug helpers for the tests: jump straight to the result overlay or the chest celebration
+  SQ.debug.result = function (i, k, stars) { openRound(i, k); showResult(i, k, stars || 3, root.querySelector('.round-screen')); };
+  SQ.debug.chest = function (i) { showMap(i); chestCelebrate(i, root.querySelector('.screen')); };
   SQ.shell = { home: showHome, map: showMap, round: openRound };
 
   var play = new URLSearchParams(location.search).get('play');

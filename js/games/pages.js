@@ -92,7 +92,9 @@
       var pageLabel = el('span', { class: 'label-muted pg-pagelabel', text: '' });
       var pageText = el('p', { class: 'story-text pg-text', text: '' });
       var readBtn = SQ.ui.readButton(function () { var p = round.pages[pi]; return p.text + ' ' + p.q; });
-      var card = el('div', 'pg-card panel panel-soft', [el('div', 'pg-cardtop', [pageLabel, readBtn]), pageText]);
+      // The page text is the flexible part: it shrinks and scrolls inside the card; the question and options keep their size.
+      var textBox = SQ.ui.scroller(el('div', 'pg-textbox', [pageText]));
+      var card = el('div', 'pg-card panel panel-soft', [el('div', 'pg-cardtop', [pageLabel, readBtn]), textBox]);
       var badge = el('span', { class: 'pg-badge', text: '' });
       var qEl = el('h2', { class: 'pg-q', text: '' });
       var opts = el('div', 'pg-opts');
@@ -106,7 +108,7 @@
         var p = round.pages[pi];
         answered = false;
         pageLabel.textContent = 'Page ' + (pi + 1) + ' of ' + total;
-        pageText.textContent = p.text;
+        pageText.textContent = p.text; textBox.scrollTop = 0;
         badge.textContent = p.qType + ' question';
         qEl.textContent = p.q;
         explain.hidden = true; nextBtn.hidden = true;

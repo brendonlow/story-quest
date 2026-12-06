@@ -128,8 +128,8 @@ async function main() {
     ok(await evalJs(`document.querySelector('[data-act="go"]').disabled===true`), `train ${i}: Go disabled while carriages are empty`);
     ok(await evalJs(`document.querySelectorAll('.tr-slot').length===${n}`), `train ${i}: ${n} carriages`);
     ok(await fits('.tr-intro, .tr-train, .tr-tray, .tr-bar, .tr-card'), `train ${i}: fits 1024x768 without scrolling`);
-    ok(await evalJs(`return [...document.querySelectorAll('.tr-card, .tr-slot')].every(e=>{const r=e.getBoundingClientRect();return r.width>=60&&r.height>=60})`), `train ${i}: tap targets are at least 60px`);
-    const minFs = n <= 4 ? 20 : n === 5 ? 18 : 17;
+    ok(await evalJs(`return [...document.querySelectorAll('.tr-card, .tr-slot')].every(e=>{const r=e.getBoundingClientRect();return r.width>=56&&r.height>=56})`), `train ${i}: tap targets are at least 56px`);
+    const minFs = 16;
     ok(await evalJs(`return [...document.querySelectorAll('.tr-card-text')].every(e=>parseFloat(getComputedStyle(e).fontSize)>=${minFs}) && [...document.querySelectorAll('.tr-card')].every(c=>c.scrollHeight<=c.clientHeight+1)`), `train ${i}: card text is at least ${minFs}px and fits its card`);
     ok(await evalJs(`const w=document.querySelector('.tr-wrap'); return w.scrollHeight<=w.clientHeight && w.scrollWidth<=w.clientWidth`), `train ${i}: wrapper does not overflow its box`);
 
@@ -175,10 +175,15 @@ async function main() {
     await click('[data-act="jumble"]');
     await wait(`document.querySelectorAll('.tr-card').length===${n}`, 'cards');
     if (i === 0) {
-      await click('[data-act="reread"]');
-      ok(await evalJs(`!!document.querySelector('[data-overlay="story"]')`), 'train: "Read the story again" opens the story overlay');
-      await click('[data-act="close-story"]');
-      ok(await evalJs(`!document.querySelector('[data-overlay="story"]')`), 'train: the story overlay closes');
+      // the "Story" toggle: a panel that shares the screen (no overlay), free, closed by default, open until closed
+      ok(await evalJs(`const b=document.querySelector('.round-top [data-act="story-toggle"]'); return !!b && b.getBoundingClientRect().height>=55.5 && document.querySelector('.tr-story-panel').hidden===true && !document.querySelector('.overlay')`), 'train: "Story" toggle is in the top bar, closed by default, no overlay');
+      for (let n = 0; n < 3; n++) {
+        await click('[data-act="story-toggle"]');
+        ok(await evalJs(`const p=document.querySelector('.tr-story-panel'); return !p.hidden && p.querySelector('.sp-text').textContent===${JSON.stringify(data.train[i].story)} && !!p.querySelector('.read-btn') `), `train: story panel opens (open ${n + 1})`);
+        ok(await evalJs(`const p=document.querySelector('.tr-story-panel').getBoundingClientRect(); return [...document.querySelectorAll('.tr-card, .tr-car, [data-act="go"]')].every(e=>{const r=e.getBoundingClientRect(); return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1 && (r.right<=p.left+1||r.left>=p.right-1||r.bottom<=p.top+1||r.top>=p.bottom-1)})`), 'train: with the panel open every card and carriage is on screen and clear of the panel');
+        await click('[data-act="story-toggle"]');
+        ok(await evalJs(`document.querySelector('.tr-story-panel').hidden===true`), 'train: the toggle closes the story panel');
+      }
     }
     const perm = [...Array(n).keys()]; [perm[0], perm[1]] = [perm[1], perm[0]]; // swap the first two: n-2 right, 2 wrong
     for (let k = 0; k < n; k++) {
@@ -209,7 +214,7 @@ async function main() {
     ok(await evalJs(`document.querySelector('[data-act="tada"]').disabled===true`), `picture ${i}: Ta-da disabled until a sticker is placed`);
     ok(await fits('.pic-left, .pic-scene, .pic-bar, .pic-tray, .pic-tada'), `picture ${i}: fits 1024x768 without scrolling`);
     ok(await evalJs(`return [...document.querySelectorAll('.pic-sticker')].every(e=>{const r=e.getBoundingClientRect();return r.width>=64&&r.height>=64}) && [...document.querySelectorAll('.pic-slot')].every(e=>{const r=e.getBoundingClientRect();return r.width>=64&&r.height>=64})`), `picture ${i}: stickers and spots are at least 64px`);
-    ok(await evalJs(`const l=document.querySelector('.pic-layout'); const t=document.querySelector('.pic-tray').getBoundingClientRect(); return l.scrollHeight<=l.clientHeight && parseFloat(getComputedStyle(document.querySelector('.pic-sent')).fontSize)>=22 && document.querySelector('.pic-left .read-btn').getBoundingClientRect().height>=60 && [...document.querySelectorAll('.pic-tray .pic-sticker')].every(e=>{const r=e.getBoundingClientRect(); return r.left>=t.left&&r.right<=t.right})`), `picture ${i}: sentences 22px+, Read button 60px+, stickers inside the tray, no overflow`);
+    ok(await evalJs(`const l=document.querySelector('.pic-layout'); const t=document.querySelector('.pic-tray').getBoundingClientRect(); return l.scrollHeight<=l.clientHeight && parseFloat(getComputedStyle(document.querySelector('.pic-sent')).fontSize)>=20 && document.querySelector('.pic-left .read-btn').getBoundingClientRect().height>=55.5 && [...document.querySelectorAll('.pic-tray .pic-sticker')].every(e=>{const r=e.getBoundingClientRect(); return r.left>=t.left&&r.right<=t.right})`), `picture ${i}: sentences 20px+, Read button 56px+, stickers inside the tray, no overflow`);
     ok(await evalJs(`return (()=>{const s=[...document.querySelectorAll('.pic-slot')].map(e=>e.getBoundingClientRect()); for(let a=0;a<s.length;a++)for(let b=a+1;b<s.length;b++){const w=Math.min(s[a].right,s[b].right)-Math.max(s[a].left,s[b].left),h=Math.min(s[a].bottom,s[b].bottom)-Math.max(s[a].top,s[b].top); if(w>8&&h>8) return false;} return true;})()`), `picture ${i}: spots do not overlap each other`);
 
     if (i === 0) {

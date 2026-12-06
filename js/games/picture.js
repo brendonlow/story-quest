@@ -106,7 +106,7 @@
       function later(fn, ms) { var t = setTimeout(function () { if (!dead) fn(); }, ms); timers.push(t); return t; }
 
       /* ----- DOM ----- */
-      var sentList = el('div', 'pic-sents');
+      var sentList = SQ.ui.scroller(el('div', 'pic-sents'));
       round.sentences.forEach(function (s, i) {
         var p = el('p', { class: 'story-text pic-sent', dataset: { sentence: i }, text: s });
         sentEls.push(p); sentList.appendChild(p);
@@ -122,7 +122,7 @@
         scene.appendChild(el('div', { class: 'pic-anchor', style: { left: a.x + '%', top: a.y + '%', fontSize: 'calc(var(--u) * ' + a.size + ')' }, text: a.emoji }));
       });
       sc.slots.forEach(function (s) {
-        var d = el('div', { class: 'pic-slot', dataset: { slot: s.id }, style: { left: s.x + '%', top: s.y + '%' } });
+        var d = el('div', { class: 'pic-slot', role: 'button', 'aria-label': 'Drop spot', dataset: { slot: s.id }, style: { left: s.x + '%', top: s.y + '%' } });
         d.addEventListener('click', function () { tapSlot(s.id); });
         slotEls[s.id] = d; scene.appendChild(d);
       });

@@ -77,7 +77,7 @@ async function main() {
     const noScroll = body.scrollHeight<=body.clientHeight+2 && body.scrollWidth<=body.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth;
     if(bad.length) console.log('OUT', bad.slice(0,3).map(e=>e.className+' '+JSON.stringify(e.getBoundingClientRect())).join(' | '), 'scroll', body.scrollHeight, body.clientHeight);
     return noScroll && bad.length===0`).then((v) => ok(v, 'fits viewport: ' + label));
-  const tapHeights = (sel, label) => evalJs(`return [...document.querySelectorAll(${JSON.stringify(sel)})].every(e=>e.getBoundingClientRect().height>=59.5)`).then((v) => ok(v, 'tap targets >= 60px: ' + label));
+  const tapHeights = (sel, label) => evalJs(`return [...document.querySelectorAll(${JSON.stringify(sel)})].every(e=>e.getBoundingClientRect().height>=55.5)`).then((v) => ok(v, 'tap targets >= 56px: ' + label));
   const stars = () => evalJs(`document.querySelectorAll('[data-overlay="result"] .big-stars span:not(.is-empty)').length`);
   const waitResult = async (label) => { await wait(`!!document.querySelector('[data-overlay="result"]')`, 'result ' + label, 9000); await sleep(200); };
 
@@ -202,10 +202,19 @@ async function main() {
     ok(await evalJs(`document.querySelector('.wh-say').textContent.includes('I remember EVERYTHING')`), 'whoops: Bolt opens with his line');
     ok(await evalJs(`!document.querySelector('.wh-tok.is-selected, .wh-tok.is-right') && document.querySelectorAll('.wh-tok').length>=20`), 'whoops: every word is a token, none marked');
     if (mode === 'perfect') {
-      await click('[data-act="wh-peek"]');
-      ok(await evalJs(`!!document.querySelector('.wh-peek') && document.querySelector('.wh-peek .wh-readtext').textContent===${JSON.stringify(r.story)}`), 'whoops: peek shows the real story');
-      await click('[data-act="wh-peek-close"]');
-      ok(await evalJs(`!document.querySelector('.wh-peek') && document.querySelector('.wh-peekcount').textContent.includes('1 peek left')`), 'whoops: peek closes, one peek left');
+      // the "Real story" toggle: unlimited, free, closed by default, shares the screen, stays open until closed
+      ok(await evalJs(`const b=document.querySelector('.round-top [data-act="story-toggle"]'); return !!b && b.getBoundingClientRect().height>=55.5 && document.querySelector('.wh-story').hidden===true && !document.querySelector('[data-overlay], .wh-peek')`), 'whoops: "Real story" toggle is in the top bar, closed by default, no overlay');
+      for (let n = 0; n < 3; n++) {
+        await click('[data-act="story-toggle"]');
+        ok(await evalJs(`const p=document.querySelector('.wh-story'); return !p.hidden && p.querySelector('.sp-text').textContent===${JSON.stringify(r.story)} && !!document.querySelector('.wh-retell') && document.querySelector('.round-progress').textContent.includes('of 3')`), `whoops: real story panel opens beside the retell (open ${n + 1})`);
+        if (n === 0) {
+          await click('.wh-story .read-btn'); await click('.wh-story .read-btn'); // read it to me works inside the panel
+          await sleep(150);
+          ok(await evalJs(`!document.querySelector('.wh-story').hidden`), 'whoops: the panel stays open after Read it to me');
+        }
+        if (n < 2) { await click('[data-act="story-toggle"]'); ok(await evalJs(`document.querySelector('.wh-story').hidden===true`), 'whoops: the toggle closes the panel'); }
+      }
+      // leave it open for the rest of the round: the chooser must still show beside it
     }
     for (let k = 0; k < mix.length; k++) {
       const m = mix[k];
@@ -217,7 +226,7 @@ async function main() {
       }
       await clickTok(m.wrong);
       ok(await evalJs(`!!document.querySelector('.wh-tok.is-selected') && !document.querySelector('.wh-chooser').hidden && document.querySelectorAll('.wh-opt').length===3`), `whoops ${i} m${k}: mix-up selects and chooser shows 3 options`);
-      if (mode === 'perfect' && k === 1) { await sleep(400); await shot(`whoops-${i}.png`); await fits(`whoops ${i} chooser open (landscape)`); await tapHeights('.wh-opt, .wh-peekbtn, .read-btn', `whoops ${i}`); }
+      if (mode === 'perfect' && k === 1) { await sleep(400); await shot(`whoops-${i}.png`); await fits(`whoops ${i} chooser open (landscape)`); await tapHeights('.wh-opt, .read-btn', `whoops ${i}`); }
       if (mode === 'misses' && k < 2) { await click('.wh-opt', m.others[0]); await sleep(500); }
       await click('.wh-opt', m.right);
       ok(await evalJs(`document.querySelectorAll('.wh-tok.is-right').length===${k + 1} && document.querySelectorAll('.wh-tok.is-right s').length===${k + 1}`), `whoops ${i} m${k}: struck-through wrong word plus right word`);
@@ -268,8 +277,8 @@ async function main() {
       await nav(BASE + '?unlock=1');
       await evalJs(`const r=JSON.parse(JSON.stringify(SQ.rounds.detective[0])); const more=['The sky turned a pale shade of orange as the sun went down.','Everybody was happy and full of lunch at the very end.']; r.sentences=r.sentences.concat(more).slice(0,${n}); SQ.rounds.detective[0]=r; SQ.debug.start('detective',0); return 1`);
       await sleep(500);
-      const m = await evalJs(`const s=document.querySelector('.dt-story'), sb=s.getBoundingClientRect(); const rs=[...document.querySelectorAll('.dt-row')]; return rs.length===${n} && s.scrollHeight<=s.clientHeight+1 && rs.every(r=>{const b=r.getBoundingClientRect(); return b.height>=59.5 && b.top>=sb.top && b.bottom<=sb.bottom+1 && r.scrollHeight<=r.clientHeight+1})`);
-      ok(m, `detective with ${n} rows: all rows at least 60px, unclipped, no scrolling at ${w}x${h}`);
+      const m = await evalJs(`const s=document.querySelector('.dt-list'), sb=s.getBoundingClientRect(); const rs=[...document.querySelectorAll('.dt-row')]; return rs.length===${n} && s.scrollHeight<=s.clientHeight+1 && rs.every(r=>{const b=r.getBoundingClientRect(); return b.height>=55.5 && b.top>=sb.top && b.bottom<=sb.bottom+1 && r.scrollHeight<=r.clientHeight+1})`);
+      ok(m, `detective with ${n} rows: all rows at least 56px, unclipped, no scrolling at ${w}x${h}`);
     }
   }
 

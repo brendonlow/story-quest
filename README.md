@@ -48,6 +48,7 @@ Then open http://localhost:8000/.
 | --- | --- |
 | `?unlock=1` | Every island and stone is open. Nothing is saved to storage. |
 | `?play=<type>:<island>` | Jump straight into a round, e.g. `?play=train:2`. Types: `detective`, `pages`, `whoops`, `train`, `picture`. Island is 0, 1 or 2. |
+| `?widefont=1` | Adds `letter-spacing:.035em; word-spacing:.08em` to everything, to stand in for the wider SF Rounded on a real iPad. Every fit check also passes with it on. |
 | `?placeholders=1` | The shell ignores the registered games and mounts the "still being built" placeholder on every stone (used by the shell test). |
 
 Flags combine: `?play=picture:1&unlock=1`.
@@ -104,6 +105,14 @@ Joining the strings with each mix-up's `right` word must give `story` exactly. P
     solution: [ { sticker, slot, sentence } x 3-4 ] } }   // sentence = index into sentences
 ```
 
+## Fitting the real iPad screen
+
+Safari's tab and address bars make the visible area much shorter than the device (about 1024x650 on a 10.2" iPad), so nothing is sized to 100vh or a fixed 1024x768. `core.js` writes the visible height (`visualViewport.height`, else `innerHeight`) to `--app-h` (and 1% of it to `--uh`) on load, resize and rotation; the body height uses it, with `100dvh` then `100vh` as fallbacks, and the screens respect the safe-area insets for Home Screen launches.
+
+In a round the layout is a top bar plus the game area. The story/text panel is the flexible part: it shrinks and scrolls inside itself (`SQ.ui.scroller`: momentum scrolling and a soft fade while more is below) while the question, options, trays and buttons keep their size. Only as a last resort (tiny windows) does the whole game area scroll. The global touchmove blocker in `core.js` lets `.sq-scroll` panels scroll, but blocks rubber-banding at their ends and anything started on a card or sticker.
+
+Story Train and Whoops! Robot have a "Story" / "Real story" toggle in the round top bar (`SQ.ui.storyToggle`, `api.topAction`). It opens a panel that shares the screen (`SQ.ui.storyPanel`: a column beside the game in landscape, a block above it in portrait), with Read it to me inside. It is free, unlimited, closed by default and stays open until closed. Story Train sizes its train and tray by measuring (`layout()` in `js/games/train.js`), so the panel, a wide font or a short screen make the carriages reflow into two or three rows and the cards shrink, with the emoji and spacing giving way before the text drops under 16px.
+
 ## Tests
 
 Each test starts its own static server and headless Chrome over CDP (plain Node, no Playwright), and kills only those. Run them one at a time:
@@ -113,6 +122,12 @@ node tests/shell.test.mjs
 node tests/tap-games.test.mjs
 node tests/drag-games.test.mjs
 node tests/full.test.mjs
+node tests/voice.test.mjs
+node tests/fit.test.mjs
 ```
 
-`full.test.mjs` plays all 15 stones from cleared storage with no debug flags (about two minutes). Override ports with `SQ_PORT`/`SQ_CDP`, `SQ_TAP_PORT`/`SQ_TAP_CDP`, `SQ_DRAG_PORT`/`SQ_DRAG_CDP`, `SQ_FULL_PORT`/`SQ_FULL_CDP`. Screenshots go to `.shots/` (git-ignored). Needs Google Chrome at `/Applications/Google Chrome.app`.
+`full.test.mjs` plays all 15 stones from cleared storage with no debug flags (about two minutes). `fit.test.mjs` visits every screen and game state at 12 visible sizes (6 landscape, 5 portrait, plus a 700x500 emergency size), with and without `?widefont=1`, and asserts with code that nothing is clipped, overlapping, under the font or tap minimums, or off screen, and that the story text and the question are on screen together; then it finishes Story Train and Picture It! with real touch drags and takes screenshots (`SQ_FIT_ONLY=1024x650` runs one size, `SQ_FIT_SHOTS` sets the screenshot folder). Override ports with `SQ_PORT`/`SQ_CDP`, `SQ_TAP_PORT`/`SQ_TAP_CDP`, `SQ_DRAG_PORT`/`SQ_DRAG_CDP`, `SQ_FULL_PORT`/`SQ_FULL_CDP`, `SQ_FIT_PORT`/`SQ_FIT_CDP`. Screenshots go to `.shots/` (git-ignored). Needs Google Chrome at `/Applications/Google Chrome.app`.
+
+## Voice
+
+Read-aloud lives in `SQ.speech` (js/core.js). `SQ.speech.rank(voices)` is a pure function that returns the English voices best-first: it drops novelty, old robotic and Eloquence voices, then scores Premium/Enhanced/Natural/Siri/Google tags, a list of known natural names and the locale (en-AU first), with a penalty for "compact" voices. On a stock iPad that picks Karen (en-AU); an installed Enhanced or Premium voice wins. A saved choice (`voice` in `storyquest.v1`, matched by `voiceURI` then name) overrides the ranking. Text is spoken one sentence per utterance (Normal rate 0.92, Slower 0.78). Settings shows the top 6 voices with "Try it" buttons plus the speed choice. `node tests/voice.test.mjs` covers it with a stubbed `speechSynthesis` (ports `SQ_VOICE_PORT`/`SQ_VOICE_CDP`, screenshots to `SQ_VOICE_SHOTS`).

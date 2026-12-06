@@ -99,7 +99,7 @@ async function main() {
   ok(await evalJs(`document.querySelectorAll('.island-card').length===3 && document.querySelectorAll('.island-card.is-locked').length===2`), 'fresh start: three islands, two locked');
 
   const GAME_SEL = { detective: '.dt', pages: '.pg', whoops: '.wh', train: '.tr-wrap', picture: '.pic-layout' };
-  const ALL_GAME_SEL = Object.values(GAME_SEL).join(', ') + ', .read-btn, .wh-peek, .pic-slot, .tr-card, .pg-opt, .dt-row';
+  const ALL_GAME_SEL = Object.values(GAME_SEL).join(', ') + ', .read-btn, .story-panel, .story-toggle, .pic-slot, .tr-card, .pg-opt, .dt-row';
   // After leaving a round, nothing from that game is left behind (elements, overlays, nudges, speech).
   const assertClean = async (label, type) => {
     const left = await evalJs(`const out=[]; if(document.querySelector('.round-screen')) out.push('round screen'); if(document.querySelector('.nudge')) out.push('nudge'); if(document.querySelector('[data-overlay]')) out.push('overlay'); const g=document.querySelector(${JSON.stringify(ALL_GAME_SEL)}); if(g) out.push('element '+g.className); if(SQ.speech.speaking||SQ.speech.cur) out.push('SQ.speech'); if(window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending)) out.push('speechSynthesis'); if(document.querySelector('.is-dragging')) out.push('dragging'); return out.join(', ')`);
@@ -165,14 +165,14 @@ async function main() {
     async whoops(i) {
       await click('.read-btn');
       await click('[data-act="wh-got-it"]');
-      await click('[data-act="wh-peek"]');
-      await click('.wh-peek .read-btn');
+      await click('[data-act="story-toggle"]');
+      await click('.wh-story .read-btn');
     },
     async train(i) {
       await click('.read-btn');
       await click('[data-act="jumble"]');
-      await click('[data-act="reread"]');
-      await click('.tr-ov-card .read-btn');
+      await click('[data-act="story-toggle"]');
+      await click('.tr-story-panel .read-btn');
     },
     async picture(i) {
       await click('.read-btn');

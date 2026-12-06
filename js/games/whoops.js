@@ -80,8 +80,8 @@
       function later(fn, ms) { var t = setTimeout(function () { if (!dead) fn(); }, ms); timers.push(t); return t; }
 
       var total = round.retell.filter(function (p) { return typeof p !== 'string'; }).length;
-      var mistakes = 0, fixed = 0, wordMiss = 0, fixLine = 0, peeksLeft = 2;
-      var wrap = null, current = null; // current = selected token record {tok, node}
+      var mistakes = 0, fixed = 0, wordMiss = 0, fixLine = 0;
+      var wrap = null, current = null, removeToggle = null; // current = selected token record {tok, node}
       var recs = [];
 
       /* ---------- phase 1: read the real story ---------- */
@@ -90,7 +90,7 @@
         var go = el('button', { class: 'btn btn-primary', type: 'button', dataset: { act: 'wh-got-it' }, text: 'I’ve got it!', onClick: function () { api.sfx('tap'); phaseRetell(); } });
         var card = el('div', 'wh-readcard panel panel-soft', [
           el('div', { class: 'label-muted', text: '📖 Read the real story' }),
-          el('p', { class: 'story-text wh-readtext', text: round.story }),
+          SQ.ui.scroller(el('div', 'wh-readscroll', [el('p', { class: 'story-text wh-readtext', text: round.story })])),
           el('div', 'wh-readbtns', [readBtn, go])
         ]);
         var bolt = el('div', 'wh-boltsmall', [el('span', { class: 'wh-bolt-face', text: '🤖' }), el('span', { class: 'label-muted', text: 'Bolt is listening. He will retell it next!' })]);
@@ -115,20 +115,26 @@
           if (i < toks.length - 1) retellBox.appendChild(document.createTextNode(' '));
         });
         var retellPanel = el('div', 'wh-retellpanel panel panel-soft', [
-          el('div', { class: 'label-muted', text: 'Bolt tells the story back... tap the bits he got wrong!' }),
-          retellBox
+          el('div', { class: 'label-muted', text: '🤖 Bolt tells the story back... tap the bits he got wrong!' }),
+          SQ.ui.scroller(el('div', 'wh-retellscroll', [retellBox]))
         ]);
         var chooser = el('div', { class: 'wh-chooser panel anim-fade-in', hidden: true });
 
         var boltSay = el('div', { class: 'wh-say panel', text: 'I remember EVERYTHING! ...I think.' });
-        var peekLabel = el('span', { class: 'wh-peekcount label-muted', text: '2 peeks left' });
-        var peekBtn = el('button', { class: 'btn btn-ghost wh-peekbtn', type: 'button', dataset: { act: 'wh-peek' }, onClick: openPeek }, [el('span', { text: '👀 Peek at the real story' })]);
         var side = el('div', 'wh-side', [
           el('div', 'wh-bolt', [el('span', { class: 'wh-bolt-face', text: '🤖' })]),
-          boltSay,
-          el('div', 'wh-peekwrap', [peekBtn, peekLabel])
+          boltSay
         ]);
-        wrap = el('div', 'wh wh-phase2', [el('div', 'wh-main', [retellPanel, chooser]), side]);
+        // "📖 Real story": a panel that shares the screen with Bolt's retell. Unlimited, free, closed by default, stays open until closed.
+        var storyPanel = SQ.ui.storyPanel('The real story', function () { return round.story; }, 'wh-story');
+        storyPanel.hidden = true;
+        var toggle = SQ.ui.storyToggle('Real story', function (open) {
+          storyPanel.hidden = !open;
+          wrap.classList.toggle('has-story', open);
+          if (!open) SQ.speech.stop();
+        });
+        removeToggle = api.topAction(toggle.btn);
+        wrap = el('div', 'wh wh-phase2', [storyPanel, el('div', 'wh-main', [retellPanel, chooser]), side]);
         root.appendChild(wrap);
 
         function say(t) { boltSay.textContent = t; boltSay.classList.remove('anim-pop'); void boltSay.offsetWidth; boltSay.classList.add('anim-pop'); }
@@ -142,6 +148,7 @@
             current = rec;
             rec.node.classList.add('is-selected');
             showChooser(rec);
+            later(function () { if (rec.node.scrollIntoView) rec.node.scrollIntoView({ block: 'nearest' }); }, 80);
           } else {
             wordMiss++; mistakes++;
             api.sfx('wrong');
@@ -196,30 +203,13 @@
             later(function () { btn.classList.remove('anim-shake'); btn.disabled = true; btn.classList.add('wh-dim'); }, 420);
           }
         }
-
-        function openPeek() {
-          if (dead || peeksLeft <= 0 || root.querySelector('.wh-peek')) return;
-          api.sfx('tap');
-          peeksLeft--;
-          peekLabel.textContent = peeksLeft > 0 ? peeksLeft + (peeksLeft === 1 ? ' peek left' : ' peeks left') : 'No peeks left';
-          var readBtn = SQ.ui.readButton(function () { return round.story; });
-          var overlay = el('div', { class: 'wh-peek', dataset: { overlay: 'peek' } }, [
-            el('div', 'wh-peekcard panel panel-soft anim-pop', [
-              el('div', { class: 'label-muted', text: '👀 The real story' }),
-              el('p', { class: 'story-text wh-readtext', text: round.story }),
-              el('div', 'wh-readbtns', [readBtn, el('button', { class: 'btn btn-primary', type: 'button', dataset: { act: 'wh-peek-close' }, text: 'Got it!', onClick: function () { SQ.speech.stop(); root.removeChild(overlay); syncPeek(); } })])
-            ])
-          ]);
-          root.appendChild(overlay);
-          syncPeek();
-        }
-        function syncPeek() { peekBtn.disabled = peeksLeft <= 0; }
       }
 
       phaseRead();
 
       return function cleanup() {
         dead = true;
+        if (removeToggle) removeToggle();
         timers.forEach(clearTimeout);
         SQ.speech.stop();
       };
