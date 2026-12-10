@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = spawn('python3', ['-m', 'http.server', HTTP_PORT, '--bind', '127.0.0.1'], { cwd: siteDir, stdio: 'ignore' });
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--mute-audio',
-  '--user-data-dir=/tmp/chrome-sq-fit', '--window-size=1024,768'], { stdio: 'ignore' });
+  `--user-data-dir=${process.env.SQ_USER_DATA || '/tmp/chrome-sq-fit'}`, '--window-size=1024,768'], { stdio: 'ignore' });
 
 let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
@@ -117,8 +117,9 @@ function checker(spec, emergency) {
       if (overflowClips(p) && !inside(r, clipRect(p), TOL)) { add(e, 'clipped by overflow ancestor ' + label(p)); break; }
     }
     /* (f) tap size */
-    var isTok = e.classList.contains('wh-tok');
-    if (!isTok && (r.w < 55.5 || r.h < 55.5)) add(e, 'tap target ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' is under 56px');
+    var isTok = e.classList.contains('wh-tok'), isDot = e.classList.contains('oc-dot');
+    if (isDot && (r.w < 43.5 || r.h < 43.5)) add(e, 'navigation dot ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' is under 44px');
+    if (!isTok && !isDot && (r.w < 55.5 || r.h < 55.5)) add(e, 'tap target ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' is under 56px');
     if (isTok && r.h < 51.5) add(e, 'word token ' + Math.round(r.h) + 'px tall is under 52px');
     /* (h) its own content does not spill out of it (clipped or overflowing text) */
     if (!sc && !e.classList.contains('wh-tok') && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) && getComputedStyle(e).display !== 'inline') add(e, 'content overflows its box (' + e.scrollWidth + 'x' + e.scrollHeight + ' in ' + e.clientWidth + 'x' + e.clientHeight + ')');
@@ -161,8 +162,16 @@ function checker(spec, emergency) {
     m.forEach(function (e) { if (!inside(rect(e), VP, TOL) && !scrollerOf(e)) add(e, 'control is not on screen with the text'); });
   });
 
+  /* OC Trainer: the question pane must show its whole content without scrolling (a scroller inside it is fine) */
+  (spec.noScroll || []).forEach(function (sel) {
+    var m = Array.prototype.filter.call(document.querySelectorAll(sel), visible)[0];
+    if (!m) { add(sel, 'pane not found / not visible'); return; }
+    if (m.scrollHeight > m.clientHeight + 1) add(m, 'pane scrolls (' + m.scrollHeight + ' > ' + m.clientHeight + ')');
+    Array.prototype.forEach.call(m.querySelectorAll(INTERACTIVE), function (e) { var sc = scrollerOf(e); if (!visible(e) || (sc && sc !== m)) return; if (!inside(rect(e), clipRect(m), TOL)) add(e, 'control is outside its pane'); });
+  });
+
   /* (f) font-size minimums */
-  [['.story-text', 20, 'story text'], ['.dt-q, .pg-q', 20, 'question text'], ['.btn, .pg-opt, .wh-opt, .voice-pick', 18, 'button text'], ['.tr-card-text', 16, 'card text']].forEach(function (f) {
+  [['.story-text', 20, 'story text'], ['.dt-q, .pg-q, .oc-q', 20, 'question text'], ['.btn, .pg-opt, .wh-opt, .voice-pick, .oc-opt, .oc-sent, .oc-ritem, .oc-jumpchip, .oc-dot', 18, 'button text'], ['.tr-card-text', 16, 'card text']].forEach(function (f) {
     Array.prototype.filter.call(document.querySelectorAll(f[0]), visible).forEach(function (e) {
       var fs = parseFloat(getComputedStyle(e).fontSize);
       if (fs < f[1] - 0.05) add(e, f[2] + ' is ' + fs + 'px, under ' + f[1] + 'px');
@@ -221,10 +230,44 @@ const TR_PLAY = { primary: ['[data-act="go"]'], text: [], ctrl: ['.tr-card', '.t
 const PIC = { primary: ['.pic-tada'], text: [{ sel: '.pic-sents', line: '.pic-sent' }], ctrl: ['.pic-slot', '.pic-sticker', '.pic-tada'] };
 const withSpec = (b, x) => ({ ...b, ...x, text: [...(b.text || []), ...(x.text || [])], ctrl: [...(b.ctrl || []), ...(x.ctrl || [])] });
 
+/* OC Trainer states: hub, the runner on every part type (fiction, poem, gaps, match) in Mini test and Practice, the finish dialog, results, review. */
+const OC_TEXT = [{ sel: '.oc-textscroll', line: '.story-text' }];
+const OC_RUN = { primary: ['[data-act="oc-next"], [data-act="oc-finish"]'], text: OC_TEXT, noScroll: ['.oc-qpane'], ctrl: ['[data-act="oc-back"]', '[data-act="oc-close"]', '.oc-dot', '.oc-prog'] };
+const OC_PRE = 'SQ.store.setOcTimer(false); ';
+function addOcStates(add) {
+  add('oc-hub', OC_PRE + `SQ.debug.oc.hub(); return 1`, { primary: ['[data-act="oc-practice"]'], ctrl: ['[data-act="oc-test"]', '[data-act="oc-home"]', '.oc-tbtn', '.oc-grownups'], contrast: true });
+  add('oc-hub-played', OC_PRE + `SQ.store.ocSave('oc-1', 'practice', 17, 20, {}); SQ.store.ocSave('oc-1', 'test', 14, 20, {}); SQ.debug.oc.hub(); return 1`, { primary: ['[data-act="oc-practice"]'], ctrl: ['[data-act="oc-test"]', '.oc-best'], contrast: true });
+  for (let s = 0; s < 2; s++) {
+    const go = (mode, part) => OC_PRE + `const r = SQ.debug.oc.start(${s}, '${mode}'); r.goPart(${part}); return r`;
+    const run = (mode, part, extra = '') => OC_PRE + `const r = SQ.debug.oc.start(${s}, '${mode}'); r.goPart(${part}); const P = r.run.model.parts[${part}], I = r.run.model.items; ${extra} return 1`;
+    add(`oc${s}-fiction`, run('test', 0), withSpec(OC_RUN, { ctrl: ['.oc-opt'], contrast: s === 0 }));
+    add(`oc${s}-poem`, run('test', 1, `r.choose(P.first, 'B');`), withSpec(OC_RUN, { ctrl: ['.oc-opt'] , contrast: s === 0 }));
+    add(`oc${s}-gaps-selected`, run('test', 2, `r.tapGap(P.first + 1);`), withSpec(OC_RUN, { ctrl: ['.oc-gapchip', '.oc-gap'] , contrast: s === 0 }));
+    add(`oc${s}-gaps-full`, run('test', 2, `for (let k = 0; k < P.count; k++) r.choose(P.first + k, I[P.first + k].correct); r.go(P.first + 4); r.tapGap(P.first + 4);`), withSpec(OC_RUN, { ctrl: ['.oc-gapchip', '.oc-gap', '.oc-clear'] , contrast: s === 0 }));
+    add(`oc${s}-match`, run('test', 3, `r.choose(P.first, 'C');`), withSpec(OC_RUN, { ctrl: ['.oc-opt', '.oc-jumpchip'], contrast: s === 0 }));
+    add(`oc${s}-practice-fiction`, run('practice', 0, `r.choose(0, I[0].correct);`), withSpec(OC_RUN, { ctrl: ['.oc-opt', '.oc-feedback', '.read-btn'] , contrast: s === 0 }));
+    add(`oc${s}-practice-nudge`, run('practice', 1, `r.choose(P.first, I[P.first].choices.filter((c) => c.id !== I[P.first].correct)[0].id);`), withSpec(OC_RUN, { ctrl: ['.oc-opt', '.oc-feedback'] , contrast: s === 0 }));
+    add(`oc${s}-practice-gaps`, run('practice', 2, `r.choose(P.first, I[P.first].correct); r.choose(P.first + 1, I[P.first + 1].correct);`), withSpec(OC_RUN, { ctrl: ['.oc-gapchip', '.oc-feedback'] , contrast: s === 0 }));
+    add(`oc${s}-practice-gaps-nudge`, run('practice', 2, `r.tapGap(P.first); r.choose(P.first, I[P.first].choices.filter((c) => c.id !== I[P.first].correct)[0].id);`), withSpec(OC_RUN, { ctrl: ['.oc-gapchip', '.oc-feedback'] , contrast: s === 0 }));
+    add(`oc${s}-practice-match`, run('practice', 3, `r.choose(P.first, I[P.first].correct);`), withSpec(OC_RUN, { ctrl: ['.oc-opt', '.oc-feedback', '.oc-jumpchip'] , contrast: s === 0 }));
+    add(`oc${s}-finish-dialog`, OC_PRE + `const r = SQ.debug.oc.start(${s}, 'test'); r.go(r.run.total - 1); r.finishPressed(); return 1`, { primary: ['[data-act="oc-goback"]'], ctrl: ['[data-act="oc-finish-anyway"]'], contrast: s === 0 });
+    add(`oc${s}-leave-dialog`, OC_PRE + `SQ.debug.oc.start(${s}, 'test'); document.querySelector('[data-act="oc-close"]').click(); return 1`, { primary: ['[data-act="oc-keep"]'], ctrl: ['[data-act="oc-leave"]'], contrast: s === 0 });
+    add(`oc${s}-results`, OC_PRE + `SQ.debug.oc.results(${s}, 'test', 'mixed'); return 1`, { primary: ['[data-act="oc-again"]'], ctrl: ['[data-act="oc-hub"]', '.oc-ritem'], contrast: true });
+    add(`oc${s}-results-perfect`, OC_PRE + `SQ.debug.oc.results(${s}, 'practice', 'perfect'); return 1`, { primary: ['[data-act="oc-again"]'], ctrl: ['[data-act="oc-hub"]'], contrast: s === 0 });
+    const rev = (mode, part) => OC_PRE + `SQ.debug.oc.results(${s}, '${mode}', 'mixed'); const idx = SQ.oc.items(${s}).parts[${part}].first; document.querySelector('[data-item="' + idx + '"]').click(); return 1`;
+    add(`oc${s}-review-fiction`, rev('test', 0), { primary: ['[data-act="oc-back-results"]'], text: OC_TEXT, noScroll: ['.oc-qpane'], ctrl: ['.oc-opt'], contrast: s === 0 });
+    add(`oc${s}-review-poem`, rev('test', 1), { primary: ['[data-act="oc-back-results"]'], text: OC_TEXT, noScroll: ['.oc-qpane'], ctrl: ['.oc-opt'], contrast: s === 0 });
+    add(`oc${s}-review-gaps`, rev('test', 2), { primary: ['[data-act="oc-back-results"]'], text: OC_TEXT, noScroll: ['.oc-qpane'], ctrl: ['.oc-sent'], contrast: s === 0 });
+    add(`oc${s}-review-match`, rev('test', 3), { primary: ['[data-act="oc-back-results"]'], text: OC_TEXT, noScroll: ['.oc-qpane'], ctrl: ['.oc-opt', '.oc-jumpchip'], contrast: s === 0 });
+  }
+  add('oc-timer', `SQ.store.setOcTimer(true); const r = SQ.debug.oc.start(0, 'test'); r.goPart(2); return 1`, withSpec(OC_RUN, { ctrl: ['.oc-clock', '.oc-gapchip'], contrast: true }));
+}
+
 function buildStates() {
   const S = [];
   const add = (id, setup, spec) => S.push({ id, setup, spec });
-  add('home', `SQ.shell.home(); return 1`, { primary: ['.island-card'], ctrl: ['[aria-label="Settings"]'], contrast: true });
+  add('home', `SQ.shell.home(); return 1`, { primary: ['.island-card'], ctrl: ['[aria-label="Settings"]', '.oc-banner'], contrast: true });
+  addOcStates(add);
   for (let i = 0; i < 3; i++) add(`map${i}`, `SQ.shell.map(${i}); return 1`, { primary: ['.stone.is-next'], ctrl: ['.chest', '.round-btn'], map: true, contrast: true });
   add('settings', `SQ.shell.home(); document.querySelector('[aria-label="Settings"]').click(); return 1`, { primary: ['[data-act="close"]'], ctrl: ['[data-act="sound"]'], contrast: true });
   add('result', `SQ.debug.result(0, 0, 3); return 1`, { primary: ['[data-act="next-stone"]'], ctrl: ['[data-act="back-map"]'] });

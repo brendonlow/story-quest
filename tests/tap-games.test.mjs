@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = spawn('python3', ['-m', 'http.server', HTTP_PORT, '--bind', '127.0.0.1'], { cwd: siteDir, stdio: 'ignore' });
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   '--headless=new', `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--mute-audio',
-  '--user-data-dir=/tmp/chrome-sq-tap', '--window-size=1024,768'], { stdio: 'ignore' });
+  `--user-data-dir=${process.env.SQ_USER_DATA || '/tmp/chrome-sq-tap'}`, '--window-size=1024,768'], { stdio: 'ignore' });
 
 let failures = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };

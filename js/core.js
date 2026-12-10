@@ -8,6 +8,7 @@
   SQ.games = {};
   SQ.registerGame = function (type, def) { SQ.games[type] = def; };
   SQ.debug = SQ.debug || {};
+  SQ.oc = SQ.oc || {}; // OC Trainer (js/oc/sets.js fills SQ.oc.sets, js/oc/oc.js adds the screens)
 
   var params = new URLSearchParams(location.search);
   SQ.unlockAll = params.get('unlock') === '1';
@@ -70,7 +71,13 @@
 
   /* ---------- progress store ---------- */
   var KEY = 'storyquest.v1';
-  function fresh() { return { stars: {}, chests: {}, sound: true, voice: null, speed: 'normal' }; }
+  function fresh() { return { stars: {}, chests: {}, sound: true, voice: null, speed: 'normal', oc: { best: {}, last: null, timer: false } }; }
+  // OC Trainer scores: best = { '<setId>:practice'|'<setId>:test': score }, last = the latest result's per-skill counts, timer = Mini test clock on
+  function cleanOc(o) {
+    var best = {}, b = (o && o.best) || {}, last = o && o.last && typeof o.last === 'object' && o.last.skills ? o.last : null;
+    Object.keys(b).forEach(function (k) { if (typeof b[k] === 'number' && isFinite(b[k])) best[k] = b[k]; });
+    return { best: best, last: last, timer: !!(o && o.timer === true) };
+  }
   var state = fresh();
   try {
     var raw = localStorage.getItem(KEY);
@@ -81,7 +88,8 @@
         chests: (parsed && parsed.chests) || {},
         sound: !(parsed && parsed.sound === false),
         voice: (parsed && parsed.voice && typeof parsed.voice === 'object' && (parsed.voice.uri || parsed.voice.name)) ? { uri: String(parsed.voice.uri || ''), name: String(parsed.voice.name || '') } : null,
-        speed: (parsed && parsed.speed === 'slow') ? 'slow' : 'normal'
+        speed: (parsed && parsed.speed === 'slow') ? 'slow' : 'normal',
+        oc: cleanOc(parsed && parsed.oc)
       };
     }
   } catch (e) { state = fresh(); }
@@ -103,10 +111,20 @@
     setSound: function (on) { state.sound = !!on; this.save(); },
     setVoice: function (v) { state.voice = v ? { uri: v.voiceURI || '', name: v.name || '' } : null; this.save(); },
     setSpeed: function (s) { state.speed = s === 'slow' ? 'slow' : 'normal'; this.save(); },
+    ocBest: function (setId, mode) { return state.oc.best[setId + ':' + mode]; },
+    // Keeps the best score per set and mode, and the latest result's per-skill counts.
+    ocSave: function (setId, mode, score, total, skills) {
+      var k = setId + ':' + mode;
+      if (!(state.oc.best[k] >= score)) state.oc.best[k] = score;
+      state.oc.last = { set: setId, mode: mode, score: score, total: total, skills: skills };
+      this.save();
+    },
+    setOcTimer: function (on) { state.oc.timer = !!on; this.save(); },
     reset: function () {
       state.stars = {}; state.chests = {}; state.sound = true; // the reading voice and speed are grown-up settings, so they stay
+      state.oc.best = {}; state.oc.last = null;                  // OC Trainer scores clear too (its timer choice is a grown-up setting and stays)
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-      if (state.voice || state.speed !== 'normal') this.save();
+      if (state.voice || state.speed !== 'normal' || state.oc.timer) this.save();
     }
   };
 

@@ -145,6 +145,7 @@
       el('div', null, [el('h1', { class: 'home-title', text: 'Story Quest' }), el('p', { class: 'home-sub', text: 'Pip and you: read, think and find the treasure!' })])
     ]));
     screen.appendChild(el('div', 'island-row', cards));
+    if (SQ.oc && SQ.oc.banner) screen.appendChild(SQ.oc.banner()); // OC Trainer: its own destination, separate from the islands and stars
     go(screen);
   }
 
@@ -458,10 +459,14 @@
   // debug helpers for the tests: jump straight to the result overlay or the chest celebration
   SQ.debug.result = function (i, k, stars) { openRound(i, k); showResult(i, k, stars || 3, root.querySelector('.round-screen')); };
   SQ.debug.chest = function (i) { showMap(i); chestCelebrate(i, root.querySelector('.screen')); };
-  SQ.shell = { home: showHome, map: showMap, round: openRound };
+  // go(screen, cleanup) lets OC Trainer (js/oc/oc.js) swap screens and register a cleanup (stops its timer) the same way rounds do.
+  SQ.shell = { home: showHome, map: showMap, round: openRound, go: function (screen, cleanup) { go(screen); active = typeof cleanup === 'function' ? { cleanup: cleanup } : null; } };
 
   var play = new URLSearchParams(location.search).get('play');
-  if (play) {
+  var ocFlag = new URLSearchParams(location.search).get('oc'); // ?oc=hub | ?oc=<setIndex>:practice | ?oc=<setIndex>:test
+  if (ocFlag && SQ.debug.oc) {
+    SQ.debug.oc.boot(ocFlag);
+  } else if (play) {
     var bits = play.split(':');
     SQ.debug.start(bits[0], bits[1]);
   } else {
