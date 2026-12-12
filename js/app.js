@@ -116,7 +116,7 @@
       var locked = !islandUnlocked(i);
       var st = islandStars(i);
       var card = el('button', {
-        class: 'island-card panel theme-' + isl.theme + (locked ? ' is-locked' : ''),
+        class: 'island-card panel theme-' + isl.theme + (locked ? ' is-locked' : '') + (locked || store.chestOpen(i) ? ' has-badge' : ''),
         type: 'button', dataset: { island: i, locked: locked ? '1' : '0' },
         'aria-label': isl.name + (locked ? ' (locked)' : '')
       }, [
@@ -264,14 +264,24 @@
     isl.decor.forEach(function (d) {
       stage.appendChild(el('div', { class: 'decor' + (d[4] ? ' float' : ''), style: { left: d[1] + '%', top: d[2] + '%', fontSize: d[3] + 'px', animationDelay: (d[1] % 7) / 3 + 's' }, text: d[0] }));
     });
-    var pts = TRAIL.concat([CHEST]);
+    // Narrow portrait (phones): the trail becomes a vertical zigzag down the screen, chest at the bottom. The screen scrolls.
+    var vertical = SQ.phone.portrait();
+    var trail = TRAIL, chestAt = CHEST;
+    if (vertical) {
+      var STEP = 132, TOP = 72, END = 96, stageH = TOP + TOTAL_STONES * STEP + END;
+      trail = TRAIL.map(function (p, k) { return [k % 2 ? 72 : 28, (TOP + k * STEP) / stageH * 100]; });
+      chestAt = [50, (TOP + TOTAL_STONES * STEP) / stageH * 100];
+      stage.style.height = stageH + 'px';
+      stage.classList.add('is-vertical');
+    }
+    var pts = trail.concat([chestAt]);
     var d = trailPath(pts);
     stage.appendChild(el('div', { html: '<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="trail-under" vector-effect="non-scaling-stroke" d="' + d + '"/><path class="trail-dash" vector-effect="non-scaling-stroke" d="' + d + '"/></svg>' }).firstChild);
 
     var nextK = -1;
     for (var k = 0; k < TOTAL_STONES; k++) if (!stoneStars(i, k)) { nextK = k; break; }
 
-    TRAIL.forEach(function (p, k) {
+    trail.forEach(function (p, k) {
       var type = stoneType(i, k), g = GAMES[type], st = stoneStars(i, k);
       var avail = stoneAvailable(i, k);
       var state = st ? 'is-done' : (k === nextK && avail ? 'is-next' : (avail ? 'is-open' : 'is-locked'));
@@ -286,7 +296,7 @@
         state === 'is-locked' ? el('span', { class: 'stone-lock', text: '🔒' }) : null,
         state === 'is-next' ? el('span', { class: 'stone-pip', text: '🦊' }) : null
       ]);
-      var wrap = el('div', { class: 'stone-wrap', style: { left: p[0] + '%', top: p[1] + '%' } }, [btn, el('div', { class: 'stone-label', text: g.name })]);
+      var wrap = el('div', { class: 'stone-wrap' + (vertical ? (p[0] < 50 ? ' side-l' : ' side-r') : ''), style: { left: p[0] + '%', top: p[1] + '%' } }, [btn, el('div', { class: 'stone-label', text: g.name })]);
       btn.addEventListener('click', function () {
         if (state === 'is-locked') {
           SQ.audio.play('wrong'); wobble(wrap);
@@ -312,7 +322,7 @@
       }
       chestCelebrate(i, screen);
     });
-    stage.appendChild(el('div', { class: 'stone-wrap chest-wrap', style: { left: CHEST[0] + '%', top: CHEST[1] + '%' } }, [chest, el('div', { class: 'stone-label', text: 'Treasure!' })]));
+    stage.appendChild(el('div', { class: 'stone-wrap chest-wrap', style: { left: chestAt[0] + '%', top: chestAt[1] + '%' } }, [chest, el('div', { class: 'stone-label', text: 'Treasure!' })]));
 
     screen.appendChild(el('div', 'map-head', [
       homeButton('Back to home', showHome),
@@ -321,6 +331,11 @@
     ]));
     screen.appendChild(stage);
     go(screen);
+    if (SQ.phone.is()) {
+      // open with the next stone (or the chest, when all five are done) in the middle of the screen
+      var focus = (nextK >= 0 ? stage.querySelectorAll('.stone-wrap')[nextK] : stage.querySelector('.chest-wrap'));
+      if (focus) screen.scrollTop = stage.offsetTop + focus.offsetTop - (screen.clientHeight - focus.offsetHeight) / 2;
+    }
   }
 
   function chestCelebrate(i, screen) {
@@ -397,6 +412,8 @@
       setProgress: function (done, total, label) {
         chip.hidden = false;
         chipText.textContent = done + ' of ' + total + (label ? ' ' + label : '');
+        chipText.dataset.short = done + '/' + total; // phones show this short form (css .ph .chip-text)
+        chip.setAttribute('aria-label', chipText.textContent);
         pips.innerHTML = '';
         for (var n = 0; n < total; n++) pips.appendChild(el('span', 'pip' + (n < done ? ' is-full' : '')));
       },
@@ -449,6 +466,30 @@
     for (var j = 0; j < stars; j++) (function (d) { setTimeout(function () { SQ.audio.play('tap'); }, d); })(350 + j * 450);
   }
 
+  /* ---------- phone landscape: a small, friendly, dismissible hint, once per session ---------- */
+  // It sits under #app (not over it), so it never covers a control; it goes away by itself or when it is dismissed.
+  var hint = null, hintTimer = null, seenTimer = null;
+  function hintSeen() { try { return sessionStorage.getItem('sq-rotate-hint') === '1'; } catch (e) { return false; } }
+  function markSeen() { try { sessionStorage.setItem('sq-rotate-hint', '1'); } catch (e) { /* private mode */ } }
+  function hideHint(seen) { clearTimeout(hintTimer); clearTimeout(seenTimer); if (hint) { hint.remove(); hint = null; } if (seen) markSeen(); }
+  // Re-run on every resize / rotation / viewport change (core.js calls it after each measurement) and a few times after load, until the hint
+  // has really been on screen for a moment or was dismissed. Only then does it count as "seen" (once per session): a hint that is
+  // removed by a half-finished rotation, or never got a chance to render, will show again.
+  function syncHint() {
+    if (!SQ.phone.landscape()) { hideHint(false); return; }
+    if (hint && !hint.isConnected) { hint = null; clearTimeout(hintTimer); clearTimeout(seenTimer); }
+    if (hint || hintSeen()) return;
+    hint = el('div', { class: 'rotate-hint', role: 'status', dataset: { hint: 'rotate' } }, [
+      el('span', { class: 'rh-ico', text: '📱', 'aria-hidden': 'true' }),
+      el('span', { class: 'rh-text', text: 'Turn your phone upright for more room' }),
+      el('button', { class: 'rh-x', type: 'button', 'aria-label': 'Dismiss the hint', text: '✕', onClick: function () { tap(); hideHint(true); } })
+    ]);
+    document.body.appendChild(hint);
+    seenTimer = setTimeout(function () { if (hint && hint.isConnected && hint.getBoundingClientRect().height > 0) markSeen(); }, 1500);
+    hintTimer = setTimeout(function () { hideHint(true); }, 14000);
+  }
+  SQ.phone.changed = syncHint;
+
   /* ---------- debug + boot ---------- */
   SQ.debug.start = function (type, index) {
     index = parseInt(index, 10) || 0;
@@ -457,11 +498,14 @@
     openRound(i, k < 0 ? 0 : k);
   };
   // debug helpers for the tests: jump straight to the result overlay or the chest celebration
+  SQ.debug.nudge = function (text) { var h = root.querySelector('.round-top'); if (h) showNudge(h, text); };   // test helper: a Pip nudge in the top bar
   SQ.debug.result = function (i, k, stars) { openRound(i, k); showResult(i, k, stars || 3, root.querySelector('.round-screen')); };
   SQ.debug.chest = function (i) { showMap(i); chestCelebrate(i, root.querySelector('.screen')); };
   // go(screen, cleanup) lets OC Trainer (js/oc/oc.js) swap screens and register a cleanup (stops its timer) the same way rounds do.
   SQ.shell = { home: showHome, map: showMap, round: openRound, go: function (screen, cleanup) { go(screen); active = typeof cleanup === 'function' ? { cleanup: cleanup } : null; } };
 
+  syncHint();
+  [120, 500, 1200].forEach(function (ms) { setTimeout(function () { SQ.phone.measure(); }, ms); });   // the first viewport measurement can be stale
   var play = new URLSearchParams(location.search).get('play');
   var ocFlag = new URLSearchParams(location.search).get('oc'); // ?oc=hub | ?oc=<setIndex>:practice | ?oc=<setIndex>:test
   if (ocFlag && SQ.debug.oc) {

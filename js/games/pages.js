@@ -94,15 +94,21 @@
       var readBtn = SQ.ui.readButton(function () { var p = round.pages[pi]; return p.text + ' ' + p.q; });
       // The page text is the flexible part: it shrinks and scrolls inside the card; the question and options keep their size.
       var textBox = SQ.ui.scroller(el('div', 'pg-textbox', [pageText]));
-      var card = el('div', 'pg-card panel panel-soft', [el('div', 'pg-cardtop', [pageLabel, readBtn]), textBox]);
+      var pgRoot = el('div', 'pg');
+      var card = el('div', 'pg-card panel panel-soft', [el('div', 'pg-cardtop', [pageLabel, el('span', 'pg-cardbtns', [readBtn, SQ.ui.expandButton(pgRoot)])]), textBox]);
       var badge = el('span', { class: 'pg-badge', text: '' });
       var qEl = el('h2', { class: 'pg-q', text: '' });
       var opts = el('div', 'pg-opts');
+      // The "well done" explanation sits beside the Next button on tablets and inside the scrolling question area on
+      // phones (two copies; css shows one), so on a phone only the button is pinned.
       var explain = el('div', { class: 'pg-explain', hidden: true });
+      var explainPh = el('div', { class: 'pg-explain pg-explain-ph', hidden: true });
       var nextBtn = el('button', { class: 'btn btn-primary pg-next', type: 'button', hidden: true, dataset: { act: 'pg-next' }, onClick: onNext, text: 'Next page ➜' });
       var foot = el('div', 'pg-foot', [explain, nextBtn]);
-      var main = el('div', 'pg-main', [card, el('div', 'pg-qrow', [badge, qEl]), opts, foot]);
-      root.appendChild(el('div', 'pg', [trail, main]));
+      var task = SQ.ui.pscroller(el('div', 'pg-task', [el('div', 'pg-qrow', [badge, qEl]), opts, explainPh]));
+      var main = el('div', 'pg-main', [card, task, foot]);
+      pgRoot.appendChild(trail); pgRoot.appendChild(main);
+      root.appendChild(pgRoot);
 
       function showPage() {
         var p = round.pages[pi];
@@ -111,7 +117,8 @@
         pageText.textContent = p.text; textBox.scrollTop = 0;
         badge.textContent = p.qType + ' question';
         qEl.textContent = p.q;
-        explain.hidden = true; nextBtn.hidden = true;
+        explain.hidden = true; explainPh.hidden = true; nextBtn.hidden = true;
+        task.scrollTop = 0;
         opts.innerHTML = '';
         SQ.ui.shuffle([p.answer].concat(p.wrong)).forEach(function (txt) {
           var b = el('button', { class: 'btn pg-opt', type: 'button', text: txt, onClick: function () { onOpt(b, txt); } });
@@ -147,6 +154,7 @@
           right++;
           api.setProgress(right, total, 'pages');
           explain.hidden = false; explain.textContent = p.explain;
+          explainPh.hidden = false; explainPh.textContent = p.explain;
           nodes[pi].classList.add('is-done');
           nodes[pi].querySelector('.pg-num').textContent = '✓';
           hop(pi + 1);

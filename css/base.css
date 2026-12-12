@@ -39,6 +39,8 @@
   --coral-btn: #D93A3A;   /* coral dark enough for white text (4.5:1) */
   --focus: #1D4ED8;
   --uh: 1vh;             /* 1% of the visible height; core.js sets it from visualViewport */
+  /* safe-area insets (notch, home indicator). core.js overrides these with ?safearea=<px> for testing; otherwise the real env() values */
+  --sa-t: env(safe-area-inset-top, 0px); --sa-r: env(safe-area-inset-right, 0px); --sa-b: env(safe-area-inset-bottom, 0px); --sa-l: env(safe-area-inset-left, 0px);
   --pad: clamp(8px, calc(var(--uh) * 1.9), 24px);   /* page padding and gaps shrink on short screens */
   --gap: clamp(8px, calc(var(--uh) * 1.7), 16px);
   --line: #1F2A44;
@@ -50,13 +52,14 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-html { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { height: 100%; overflow: hidden; overscroll-behavior: none; overscroll-behavior-y: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   position: fixed; top: 0; left: 0; width: 100%; /* fixed: no rubber-band page scroll on iOS */
   height: 100vh;  /* fallbacks for Safari before dvh / before the script runs */
   height: 100dvh;
   height: var(--app-h, 100dvh);  /* the real visible height (core.js: visualViewport) */
+  display: flex; flex-direction: column;  /* #app, then the phone-only rotate hint under it */
   overflow: hidden;
   font-family: var(--font);
   color: var(--ink);
@@ -69,7 +72,7 @@ body {
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
 }
-button { font-family: inherit; color: inherit; }
+button { font-family: inherit; color: inherit; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 /* debug: ?widefont=1 simulates the wider SF Rounded on a real iPad */
 html.widefont, html.widefont * { letter-spacing: .035em; word-spacing: .08em; }
 /* keyboard focus ring */
@@ -82,11 +85,12 @@ button:focus:not(:focus-visible) { outline: none; }
 .story-panel { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 10px 14px 12px; }
 .sp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; flex-wrap: wrap; }
 .sp-head .read-btn { min-height: 56px; padding: 0 18px; font-size: 18px; }
+.sp-btns { display: contents; }
 .sp-body { flex: 1 1 auto; min-height: 0; }
 .sp-text { margin: 0; }
 .story-toggle { flex: none; min-height: 56px; padding: 0 20px; font-size: 19px; gap: 8px; }
 .story-toggle.is-on { background: var(--sun-soft); border-style: dashed; }
-#app { position: relative; height: 100%; width: 100%; overflow: hidden; }
+#app { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; overflow: hidden; }
 
 /* ---------- components ---------- */
 .panel {
@@ -147,7 +151,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .screen {
   position: absolute; inset: 0;
   display: flex; flex-direction: column;
-  padding: max(var(--pad), env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(var(--pad), env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  padding: max(var(--pad), var(--sa-t)) max(18px, var(--sa-r)) max(var(--pad), var(--sa-b)) max(18px, var(--sa-l));
   overflow: hidden;
   animation: sq-screen .3s ease-out both;
 }
@@ -166,13 +170,13 @@ button:focus:not(:focus-visible) { outline: none; }
 /* ---------- home ---------- */
 .home {
   align-items: center; justify-content: flex-start; gap: clamp(10px, calc(var(--uh) * 3), 34px);
-  padding-top: max(84px, calc(env(safe-area-inset-top) + 74px)); overflow-y: auto; overflow-x: hidden;
+  padding-top: max(84px, calc(var(--sa-t) + 74px)); overflow-y: auto; overflow-x: hidden;
   background:
     radial-gradient(circle at 12% 18%, rgba(255, 255, 255, .9) 0 7%, transparent 7.4%),
     radial-gradient(circle at 86% 12%, rgba(255, 255, 255, .8) 0 5%, transparent 5.4%),
     linear-gradient(180deg, #BDEBFF 0%, #E9F9FF 45%, var(--sun-soft) 100%);
 }
-.home-top { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); left: max(18px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+.home-top { position: absolute; top: max(10px, var(--sa-t)); right: max(18px, var(--sa-r)); left: max(18px, var(--sa-l)); display: flex; justify-content: space-between; align-items: center; z-index: 2; }
 .home-title-row { display: flex; align-items: center; gap: 20px; }
 .home > .home-title-row { margin-top: auto; }
 .home > .island-row { margin-bottom: auto; }
@@ -208,7 +212,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .ic-bar i { display: block; height: 100%; background: var(--sun); }
 
 /* ---------- island map ---------- */
-.map-screen { padding-bottom: 0; overflow-y: auto; }
+.map-screen { padding-bottom: 0; overflow-y: auto; overflow-x: hidden; }
 .map-screen.theme-bay { background: linear-gradient(180deg, #9BE0FF 0%, #D9F5FF 34%, #A8E68C 35%, #78CF63 100%); }
 .map-screen.theme-cove { background: linear-gradient(180deg, #FFD9A0 0%, #FFEFD0 18%, #7FDCE0 19%, #2EC4B6 60%, #1B9AAA 100%); }
 .map-screen.theme-rock { background: radial-gradient(circle at 82% 16%, #6C4FC0 0, transparent 34%), linear-gradient(180deg, #17174A 0%, #342372 100%); }
@@ -257,7 +261,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .round-screen { padding: 0; background: var(--paper); }
 .round-top {
   display: flex; align-items: center; gap: 12px; flex: none; position: relative; z-index: 30;
-  padding: max(5px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 9px max(16px, env(safe-area-inset-left));
+  padding: max(5px, var(--sa-t)) max(16px, var(--sa-r)) 9px max(16px, var(--sa-l));
   background: #fff; border-bottom: 3px solid var(--ink);
 }
 .round-title { flex: 1; min-width: 0; margin: 0; font-size: clamp(20px, min(2.6vw, calc(var(--uh) * 3.4)), 30px); font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -270,7 +274,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .pip.is-full { background: var(--sun); }
 .round-body {
   flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;
-  padding: var(--pad) max(var(--pad), env(safe-area-inset-right)) max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+  padding: var(--pad) max(var(--pad), var(--sa-r)) max(var(--pad), var(--sa-b)) max(var(--pad), var(--sa-l));
   /* last resort (tiny windows): the whole game area scrolls, so nothing is ever out of reach */
   overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
 }
@@ -284,7 +288,7 @@ button:focus:not(:focus-visible) { outline: none; }
 /* Slides down from the top, centred over the title area. Sits in .round-top on round screens (so the close button
    stays clear), or at the top of the screen on home/map. It never touches the play area below. */
 .nudge {
-  position: absolute; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; margin: 0 auto; width: -webkit-fit-content; width: fit-content;
+  position: absolute; top: max(8px, var(--sa-t)); left: 0; right: 0; margin: 0 auto; width: -webkit-fit-content; width: fit-content;
   max-width: min(560px, calc(100% - 200px)); z-index: 30; display: flex; align-items: center; gap: 10px;
   pointer-events: none; animation: sq-nudge 3.5s ease-in-out both;
 }
@@ -336,6 +340,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .island-card { flex-direction: row; text-align: left; padding: 0 16px 0 0; gap: 14px; }
   .ic-art { width: 110px; margin: 0; height: 100px !important; flex: none; border-bottom: 0; border-right: 3px solid var(--ink); font-size: 56px; }
   .ic-bar { display: none; }
+  .island-card.has-badge { padding-right: 78px; }   /* the lock / sticker badge sits in the corner: keep the text clear of it */
 }
 @media (orientation: portrait) {
   .home-title-row { flex-direction: column; gap: 6px; text-align: center; }
@@ -343,8 +348,139 @@ button:focus:not(:focus-visible) { outline: none; }
   .stone-label { font-size: 14px; padding: 2px 10px; }
 }
 
+.ph-expand { display: none; }
+.rotate-hint { display: none; }
+
+/* ==========================================================================
+   PHONES. html.ph is set by core.js when the visible area is narrower than 600px or shorter than 480px
+   (html.ph-port / html.ph-land say which way up). Tablets never get these rules. Each game keeps its own
+   phone block in its stylesheet; the shared shell lives here.
+   The pattern in a round: a compact top bar, then the text in its own pane that scrolls inside itself
+   (grown with the "More text" button), the task under it in a pane that scrolls inside itself, and the primary
+   action pinned at the bottom (above the home-indicator inset).
+   ========================================================================== */
+.ph { --pad: 8px; --gap: 8px; --tap: 48px; --story-size: 18px; --radius: 16px; }
+.ph .btn { font-size: 17px; padding: 0 18px; gap: 8px; box-shadow: 0 4px 0 var(--ink); }
+.ph .btn[disabled], .ph .btn:disabled { transform: none; }   /* no sunk-in look: it would overflow its bar by the depth */
+.ph .round-btn { width: 44px; height: 44px; font-size: 22px; box-shadow: 0 3px 0 var(--ink); }
+.ph .chip { min-height: 36px; padding: 2px 12px; font-size: 15px; border-width: 2px; }
+.ph .label-muted { font-size: 14px; }
+.ph .ph-scroll { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.ph .ph-scroll.has-more, .ph .sq-scroll.has-more { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.ph .btn.ph-expand { display: inline-flex; flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 16px; white-space: nowrap; gap: 6px; }
+.ph .btn.ph-expand .ph-ico { font-size: 18px; line-height: 1; }
+.ph .sp-btns { display: inline-flex; gap: 8px; flex: none; }
+.ph .sp-head .read-btn, .ph .pg-cardtop .read-btn, .ph .pic-left-head .read-btn, .ph .oc-texthead .read-btn { padding: 0; width: 44px; min-width: 44px; min-height: 44px; font-size: 20px; }
+.ph .sp-head .rb-label, .ph .pg-cardtop .rb-label, .ph .pic-left-head .rb-label, .ph .oc-texthead .rb-label { display: none; }
+
+/* the rotate hint (js/app.js) lives under #app, so it never covers a control */
+.ph-land .rotate-hint { display: flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 max(4px, var(--sa-r)) 0 max(12px, var(--sa-l)); background: var(--sun-soft); border-top: 3px solid var(--ink); font-size: 14px; font-weight: 800; line-height: 1.2; }
+.rh-ico { font-size: 20px; flex: none; }
+.rh-text { flex: 1 1 auto; min-width: 0; }
+.rh-x { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; font-size: 18px; font-weight: 900; cursor: pointer; }
+
+/* top bar of a round */
+.ph .round-top { gap: 8px; min-height: 52px; padding: max(4px, var(--sa-t)) max(10px, var(--sa-r)) 4px max(10px, var(--sa-l)); }
+.ph .round-title { font-size: 17px; }
+.ph .round-progress { gap: 6px; padding: 2px 10px; min-height: 32px; }
+.ph .chip-text, .ph .oc-prog { font-size: 0; }
+.ph .chip-text::after, .ph .oc-prog::after { content: attr(data-short); font-size: 15px; }
+.ph .pips { gap: 3px; }
+.ph .pip { width: 9px; height: 9px; border-width: 2px; }
+.ph .story-toggle { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; box-shadow: 0 3px 0 var(--ink); }
+.ph .story-toggle .st-label { display: none; }
+.ph .story-toggle .st-ico { font-size: 22px; line-height: 1; }
+@media (max-height: 600px) { .ph .round-top { min-height: 44px; padding-top: max(0px, var(--sa-t)); padding-bottom: 0; } .ph .round-body { padding-top: 4px; gap: 6px; } }
+.ph-land .round-top { min-height: 44px; }
+.ph .round-top > .nudge { top: 3px; bottom: 3px; left: var(--nl, 60px); right: var(--nr, 10px); max-width: none; margin: 0; width: auto; }   /* inside the top bar, over the title (it fades out), between the close button and the next control */
+.ph .round-top > .nudge .nudge-pip { display: none; }
+.ph .round-top > .nudge .nudge-bubble { display: flex; align-items: center; height: 100%; font-size: 14px; line-height: 1.12; padding: 1px 10px; border-radius: 16px; overflow: hidden; }
+.ph .nudge { max-width: calc(100% - 20px); }
+.ph .nudge-pip { width: 36px; height: 36px; font-size: 22px; border-width: 2px; }
+.ph .nudge-bubble { font-size: 15px; padding: 4px 12px; border-width: 2px; }
+.ph .round-body { padding: 6px max(10px, var(--sa-r)) max(8px, var(--sa-b)) max(10px, var(--sa-l)); gap: 8px; overflow: hidden; }
+.ph .round-body > * { max-width: none; }
+.ph .placeholder { padding: 20px 16px; gap: 12px; }
+.ph .placeholder h2 { font-size: 22px; } .ph .placeholder p { font-size: 17px; } .ph .placeholder .ph-emoji { font-size: 52px; }
+
+/* home */
+.ph .home { padding: max(64px, calc(var(--sa-t) + 58px)) max(14px, var(--sa-r)) max(16px, var(--sa-b)) max(14px, var(--sa-l)); gap: 14px; }
+.ph .home-top { top: max(10px, var(--sa-t)); right: max(14px, var(--sa-r)); left: max(14px, var(--sa-l)); }
+.ph .home-pip { font-size: 56px; }
+.ph .home-title { font-size: clamp(34px, 12vw, 48px); -webkit-text-stroke-width: 2px; text-shadow: 0 4px 0 var(--ink); }
+.ph .home-sub { font-size: 16px; margin-top: 4px; }
+.ph .island-row { width: 100%; gap: 12px; }
+.ph .island-card { padding: 0 12px 0 0; gap: 12px; min-height: 84px; border-radius: 16px; }
+.ph .ic-art { width: 84px; height: 84px !important; font-size: 44px; align-self: stretch; }
+.ph .ic-name { font-size: 20px; margin-top: 0; }
+.ph .ic-stars { font-size: 15px; }
+.ph .ic-sticker, .ph .ic-lock { width: 44px; height: 44px; font-size: 24px; top: 50%; right: 10px; margin-top: -22px; }
+.ph .island-card.has-badge { padding-right: 64px; }
+.ph .island-card > .ic-name, .ph .island-card > .ic-stars { flex: 0 1 auto; }
+.ph-land .home { padding-top: max(56px, calc(var(--sa-t) + 50px)); gap: 10px; }
+.ph-land .home-title-row { flex-direction: row; gap: 14px; }
+.ph-land .home-pip { font-size: 44px; } .ph-land .home-title { font-size: 36px; }
+
+/* island map */
+.ph .map-screen { padding: 0; }
+.ph .map-head { position: sticky; top: 0; flex: none; gap: 8px; padding: max(6px, var(--sa-t)) max(10px, var(--sa-r)) 6px max(10px, var(--sa-l)); background: #fff; border-bottom: 3px solid var(--ink); }
+.ph .map-title .panel { padding: 2px 14px; font-size: 18px; max-width: 100%; box-shadow: 0 3px 0 rgba(31, 42, 68, .15); border-width: 2px; }
+.ph .map-stage { flex: none; margin: 0 max(10px, var(--sa-r)) 0 max(10px, var(--sa-l)); }
+.ph .map-screen::after { content: ""; flex: none; height: max(14px, var(--sa-b)); }
+.ph .decor { transform: translate(-50%, -50%) scale(.7); }
+.ph .stone-label { font-size: 14px; padding: 2px 10px; }
+.ph-port .map-stage { --stone: 76px; }
+.ph-port .stone-wrap .stone-label { top: 50%; left: calc(100% + 12px); transform: translateY(-50%); }
+.ph-port .stone-wrap.side-r .stone-label { left: auto; right: calc(100% + 12px); }
+.ph-port .stone-wrap.chest-wrap .stone-label { top: calc(100% + 14px); left: 50%; right: auto; transform: translateX(-50%); }
+.ph-port .stone-wrap.side-r .stone-pip { left: calc(100% + 4px); }
+.ph-port .stone-pip { font-size: 44px; left: -50px; top: -18px; }
+.ph-port .stone-wrap.side-r .stone-pip { left: calc(100% + 4px); }
+
+/* overlays: they fit the visible area, scroll inside themselves and keep the main button on screen */
+.ph .overlay { padding: max(10px, var(--sa-t)) max(10px, var(--sa-r)) max(10px, var(--sa-b)) max(10px, var(--sa-l)); }
+.ph .overlay-card { width: 100%; max-width: 480px; max-height: 100%; padding: 16px 16px 14px; gap: 8px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.ph .overlay-card h2 { font-size: 24px; }
+.ph .overlay-card p { font-size: 17px; }
+.ph .overlay-btns { flex-direction: column; align-self: stretch; width: 100%; gap: 10px; margin-top: 4px; position: sticky; bottom: 0; background: #fff; padding-bottom: 4px; }
+.ph .overlay-btns .btn { width: 100%; }
+.ph-land .overlay-btns { flex-direction: row; }
+.ph-land .overlay-btns .btn { flex: 1 1 0; }
+.ph .big-stars { font-size: 52px; gap: 6px; }
+.ph .big-sticker { font-size: 64px; }
+.ph .gate-options { gap: 10px; }
+.ph .settings-card { padding: 12px 12px 12px; gap: 8px; overflow: hidden; }
+.ph .settings-scroll .settings-row { flex-direction: column; }
+.ph .voice-pick { min-height: 48px; font-size: 16px; padding: 4px 10px; }
+.ph .voice-try { min-height: 48px; font-size: 16px; padding: 0 12px; }
+.ph .speed-btn { min-height: 48px; }
+.ph .settings-h { font-size: 19px; }
+.ph .settings-help { font-size: 15px !important; }
+
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
   .confetti-layer { display: none; }
 }
+
+.ph .btn.ph-expand.is-fit { display: none; }   /* the whole text already fits: no More text button */
+
+/* a pinned bar never hides what the browser scrolls into view: the scrollers keep matching scroll padding */
+.ph .map-screen { scroll-padding-top: calc(var(--sa-t) + 92px); scroll-padding-bottom: calc(var(--sa-b) + 24px); }
+.ph .overlay-card { scroll-padding-bottom: 150px; }
+
+/* settings on a short landscape phone: the two top buttons share a row so the voice list shows at least two rows above Done */
+.ph-land .settings-scroll .settings-row { flex-direction: row; }
+.ph-land .settings-card h2 { font-size: 20px; }
+.ph-land .voice-pick, .ph-land .voice-try, .ph-land .speed-btn { min-height: 44px; }
+.ph-land .voice-list { gap: 6px; }
+.ph-land .settings-card { padding: 8px 12px 8px; gap: 4px; }
+.ph-land .settings-scroll { gap: 8px; padding-bottom: 4px; }
+.ph-land .settings-h { margin: 0; font-size: 17px; }
+.ph-land .settings-card h2 { font-size: 18px; }
+.ph .island-card:not(.is-locked) .ic-stars { white-space: nowrap; }   /* only the star count ("0 / 15") stays on one line; the locked "Open the chest on ... first" line wraps inside the card, clear of the lock badge */
+/* locked card: the art on the left, the name above the wrapping line on the right (a grid, so the line has the whole card width minus the badge) */
+.ph .island-card.is-locked { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-content: stretch; align-items: center; column-gap: 12px; row-gap: 2px; text-align: left; padding-top: 0; padding-bottom: 0; }
+.ph .island-card.is-locked .ic-art { grid-row: 1 / span 2; grid-column: 1; align-self: stretch; }
+.ph .island-card.is-locked > .ic-name { grid-column: 2; grid-row: 1; align-self: end; margin: 0; padding-top: 8px; }
+.ph .island-card.is-locked > .ic-stars { grid-column: 2; grid-row: 2; align-self: start; white-space: normal; overflow-wrap: anywhere; min-width: 0; padding-bottom: 8px; }

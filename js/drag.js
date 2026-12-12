@@ -8,6 +8,7 @@
                                         // pointer, or null. Re-parent/re-render the element here. Return false to
                                         // refuse the drop: the element then glides back to where it came from.
      disabled: function () { return false; },  // optional: true = ignore presses (locked items)
+     panX:     function () { return false; },  // optional: true = a mostly sideways move is a scroll, not a drag (card shelf on phones)
      radius:   56,                      // forgiving snap distance in px (distance to the target's rectangle)
      snap:     true                     // after an accepted drop, glide from the drop point to the new home
    });                                  // returns off(): removes listeners and resets styles
@@ -35,6 +36,7 @@
     return best;
   }
   function reset(el) {
+    if (el._sqFlip) { clearTimeout(el._sqFlip); el._sqFlip = 0; }   // a pending glide-home timer must never reset a drag that started since
     el.style.transition = ''; el.style.transform = ''; el.style.zIndex = ''; el.style.position = '';
     el.style.willChange = '';
   }
@@ -51,14 +53,16 @@
     void el.offsetWidth;
     el.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.8,.3,1)';
     el.style.transform = '';
-    setTimeout(function () { reset(el); }, ms + 40);
+    // a timer, not transitionend: a throttled or backgrounded page may never fire it, and the card must still be released
+    if (el._sqFlip) clearTimeout(el._sqFlip);
+    el._sqFlip = setTimeout(function () { el._sqFlip = 0; reset(el); }, ms + 40);
   }
 
   function attach(el, o) {
     o = o || {};
     var radius = o.radius || 56;
     var st = null, timer = null, over = null;
-    el.style.touchAction = 'none';
+    el.style.touchAction = o.panX ? '' : 'none';   // with panX the stylesheet decides (pan-x on the phone card shelf, none elsewhere)
     el.style.webkitUserSelect = 'none'; el.style.userSelect = 'none'; el.style.webkitTouchCallout = 'none';
     el.draggable = false;
 
@@ -79,7 +83,12 @@
     function release(e) { try { el.releasePointerCapture(e.pointerId); } catch (x) { /* already released */ } }
 
     function down(e) {
-      if (st) return;
+      if (st) {
+        // a second finger (not the primary pointer) while a real drag is in progress is ignored; but a new primary press means the
+        // old one is over, so a press that never got its pointerup / pointercancel (a stalled page) cannot leave this item dead
+        if (st.drag && e.pointerId !== st.id && e.isPrimary === false) return;
+        cancel(null);
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (o.disabled && o.disabled()) return;
       settle();
@@ -91,6 +100,7 @@
       var dx = e.clientX - st.sx, dy = e.clientY - st.sy;
       if (!st.drag) {
         if (dx * dx + dy * dy < THRESHOLD * THRESHOLD) return;
+        if (o.panX && o.panX() && Math.abs(dx) > Math.abs(dy)) return; // a sideways swipe on a scrolling shelf: let the browser pan it
         st.drag = true;
         if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
         el.style.zIndex = '1000'; el.style.willChange = 'transform'; el.style.transition = 'none';

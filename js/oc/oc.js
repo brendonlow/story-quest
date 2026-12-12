@@ -224,6 +224,7 @@
       var p = curPart();
       title.textContent = 'Part ' + (p.index + 1) + ' of ' + model.parts.length + ' · ' + KIND_NAME[p.kind];
       chip.textContent = (run.cursor + 1) + ' of ' + run.total;
+      chip.dataset.short = (run.cursor + 1) + '/' + run.total; // phones show this short form
       chip.setAttribute('aria-label', 'Item ' + (run.cursor + 1) + ' of ' + run.total);
     }
     function paintClock() {
@@ -287,7 +288,10 @@
       ui.textScroll = scroll;
 
       var head = el('div', 'oc-texthead', [el('h2', { class: 'oc-ptitle', text: d.title })]);
-      if (practice || review) head.appendChild(SQ.ui.readButton(function () { return partText(part); }));
+      var headBtns = el('span', 'oc-head-btns');
+      if (practice || review) headBtns.appendChild(SQ.ui.readButton(function () { return partText(part); }));
+      headBtns.appendChild(SQ.ui.expandButton(split)); // phones: "More text" grows the text pane
+      head.appendChild(headBtns);
       var pane = el('section', { class: 'oc-textpane panel panel-soft', dataset: { kind: part.kind }, 'aria-label': 'Text: ' + d.title }, [head]);
       if (d.intro) pane.appendChild(el('p', { class: 'oc-intro', text: d.intro }));
       if (part.kind === 'match') {
@@ -349,6 +353,10 @@
       var fb = feedback(i);
       if (it.type === 'gaps') {
         qpane.appendChild(gapsPane(i, it, part, fb));
+        // phones: a one-row chip strip stays pinned at the top of the pane while the sentences scroll under it (a wrapped, two-row strip would eat the pane, so it scrolls with them)
+        var strip = qpane.querySelector('.oc-gapchips'), pin = !!strip && SQ.phone.is() && strip.offsetHeight <= 56;
+        qpane.classList.toggle('chips-pin', pin);
+        qpane.style.setProperty('--chips-h', pin ? (strip.offsetHeight + 10) + 'px' : '0px');
       } else {
         qpane.appendChild(el('p', { class: 'oc-q', text: it.q }));
         qpane.appendChild(el('div', { class: 'oc-opts' + (it.type === 'match' ? ' is-grid' : ''), role: 'group', 'aria-label': 'Answers' }, it.choices.map(function (c) { return optionButton(i, it, c); })));

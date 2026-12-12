@@ -177,6 +177,8 @@
   .oc-sents { min-height: 112px; }
 }
 
+@media (orientation: portrait) and (max-width: 680px) { .oc-intro { display: none; } }   /* narrow small tablets (600 wide): the one-line intro makes way for the text */
+
 /* ---------- results ---------- */
 .oc-results { gap: var(--gap); background: linear-gradient(180deg, #E4F5F8 0%, var(--paper) 40%); }
 .oc-results > * { width: 100%; max-width: 1180px; margin-left: auto; margin-right: auto; flex: none; }
@@ -232,3 +234,158 @@
   .round-body > .oc-split { flex: none; min-height: 500px; }
   .oc-res-body { flex: none; min-height: 460px; }
 }
+
+/* ==========================================================================
+   PHONES (html.ph). Hub cards stack; the runner puts the text pane above the question pane (beside it in landscape)
+   with a "More text" control; the navigation sits under both; results are one scrolling column with the buttons pinned.
+   ========================================================================== */
+.oc-head-btns { display: contents; }
+.ph .home > .oc-banner { margin-bottom: 0; }
+.ph .oc-banner { width: 100%; min-height: 72px; padding: 8px 14px; gap: 12px; }
+.ph .oc-banner-art { font-size: 36px; }
+.ph .oc-banner-name { font-size: 22px; }
+.ph .oc-banner-line { font-size: 15px; }
+.ph .oc-banner-go { font-size: 26px; }
+
+.ph .oc-hub { gap: 12px; }
+.ph .oc-hub-top { gap: 10px; }
+.ph .oc-h1 { font-size: 28px; }
+.ph .oc-hub-intro { font-size: 16px; }
+.ph .oc-hub-art { font-size: 36px; }
+.ph .oc-hub > .oc-sets { margin-top: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ph .oc-setcard { padding: 12px 12px 14px; gap: 10px; }
+.ph .oc-setemoji { font-size: 40px; }
+.ph .oc-settitle { font-size: 20px; }
+.ph .oc-setmeta { font-size: 15px; }
+.ph .oc-modes { gap: 10px; }
+.ph .oc-mode { min-height: 72px; padding: 6px 8px; }
+.ph .oc-mode-name { font-size: 20px; }
+.ph .oc-mode-sub { font-size: 14px; }
+.ph .oc-best { font-size: 16px; }
+.ph .oc-timer { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+.ph .oc-timer-name { font-size: 18px; }
+.ph .oc-timer-sub { font-size: 15px; }
+.ph .oc-timer-btns { width: 100%; }
+.ph .oc-grownups { font-size: 14px; }
+
+/* runner */
+.ph .oc-top .oc-title { flex: 1 1 auto; }
+.ph .oc-clock { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 16px; }
+.ph .round-body > .oc-split { flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; }
+.ph .oc-textpane { flex: 0 1 auto; max-height: calc(var(--uh) * 38); min-height: 134px; padding: 6px 4px 6px 10px; gap: 4px; }
+.ph .oc-split.is-text-open .oc-textpane { max-height: calc(var(--uh) * 62); }
+.ph-port .oc-textpane, .ph-port .oc-split.is-text-open .oc-textpane { flex: 1 1 0; max-height: none; min-height: 146px; }   /* the text takes all the height the task does not need */
+.ph-port .oc-split:has([data-kind="match"]) .oc-textpane { min-height: 190px; }
+.ph .oc-split.is-text-open .oc-qpane { min-height: 164px; }
+.ph .oc-texthead { gap: 8px; padding-right: 6px; }
+.ph .oc-head-btns { display: inline-flex; gap: 8px; flex: none; }
+.ph .oc-ptitle { font-size: 17px; min-width: 0; }
+.ph-land .oc-ptitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; }
+.ph .oc-intro { display: none; font-size: 15px; padding-right: 6px; }
+@media (min-height: 640px) { .ph .oc-split.is-text-open .oc-intro { display: block; } }
+.ph .oc-textscroll { padding-right: 6px; }
+.ph .oc-textpane .story-text { font-size: 17px; line-height: 1.5; }
+.ph .oc-card { padding: 6px 10px 2px; margin-bottom: 10px; }
+.ph .oc-card-head { font-size: 17px; gap: 8px; }
+.ph .oc-card-letter { width: 30px; height: 30px; font-size: 16px; }
+.ph .oc-jump { gap: 8px; }
+.ph .oc-jumpchip { width: 44px; height: 44px; font-size: 20px; border-radius: 12px; }
+.ph .oc-gap { min-height: 44px; min-width: 44px; padding: 3px 10px 3px 6px; gap: 6px; }
+.ph .oc-gapnum { width: 28px; height: 28px; font-size: 16px; }
+.ph .oc-gapph { font-size: 15px; }
+.ph .oc-qpane, .ph .oc-qpane[data-kind="gaps"] { flex: 1 1 auto; min-height: 178px; padding: 8px 8px 8px 10px; gap: 8px; }
+.ph .oc-q { font-size: 17px; line-height: 1.3; }
+.ph .oc-opts { gap: 8px; }
+.ph .oc-opts.is-grid { gap: 8px; }
+/* Which text? on narrow phones (360 to 393 wide): the four answers are short labels, so they sit in a 2x2 grid (half the height of one
+   column), and the A-D jump chips share the header row with the More text / Read buttons (the intro is already hidden and the title
+   is on the pane's aria-label), so the text pane keeps 3+ lines beside the answers. The More text label stays for screen readers. */
+@media (max-width: 400px) {
+  .ph-port .oc-opts.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ph-port .oc-opts.is-grid .oc-opt { flex-wrap: nowrap; min-height: 48px; padding: 3px 6px 3px 5px; gap: 6px; font-size: 16px; }
+  .ph-port .oc-opts.is-grid .oc-opt .oc-opt-text { flex: 1 1 0; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+  .ph-port .oc-opts.is-grid .oc-letter { width: 28px; height: 28px; flex: none; }
+  .ph-port .oc-textpane[data-kind="match"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; min-height: 0; }
+  .ph-port .oc-textpane[data-kind="match"] > .oc-texthead { display: contents; }
+  .ph-port .oc-textpane[data-kind="match"] .oc-ptitle { display: none; }
+  .ph-port .oc-textpane[data-kind="match"] .oc-head-btns { grid-column: 2; grid-row: 1; }
+  .ph-port .oc-textpane[data-kind="match"] > .oc-jump { grid-column: 1; grid-row: 1; }
+  .ph-port .oc-textpane[data-kind="match"] > .oc-textscroll { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
+  .ph-port .oc-textpane[data-kind="match"] .btn.ph-expand { width: 44px; min-width: 44px; padding: 0; }
+  .ph-port .oc-textpane[data-kind="match"] .ph-expand .ph-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.ph .oc-opt { min-height: 48px; padding: 4px 10px 4px 6px; gap: 4px 8px; font-size: 16px; flex-wrap: wrap; align-items: center; }
+.ph .oc-opt .oc-opt-text { flex: 1 1 0; min-width: 6em; }
+.ph .oc-opts.is-grid .oc-opt { min-height: 56px; }
+.ph .oc-letter { width: 32px; height: 32px; font-size: 16px; }
+.ph .oc-opt-tag { font-size: 13px; }
+.ph .oc-feedback { font-size: 16px; padding: 6px 10px; }
+.ph .oc-fb-note { font-size: 15px; }
+.ph .oc-gapspane { gap: 6px; }
+.ph .oc-gapchips { gap: 6px; }
+.ph .oc-gapchip { min-width: 44px; min-height: 44px; font-size: 18px; border-radius: 12px; }
+.ph .oc-chipletter { font-size: 14px; }
+.ph .oc-instr { font-size: 15px; }
+.ph .oc-clear { min-height: 44px; padding: 0 12px; font-size: 16px; }
+.ph .oc-gapspane { flex: none; }
+.ph .oc-sents { flex: none; min-height: 0; overflow: visible; gap: 6px; }
+.ph .oc-sent { min-height: 48px; padding: 4px 10px 4px 6px; font-size: 16px; gap: 8px; }
+@media (max-height: 600px) { .ph-port .oc-qpane, .ph-port .oc-qpane[data-kind="gaps"] { min-height: 164px; } .ph-port .oc-split.is-text-open .oc-qpane { min-height: 164px; } .ph-port .oc-navbtn { min-height: 44px; } .ph-port .oc-qpane { padding-top: 5px; padding-bottom: 5px; gap: 6px; } .ph-port .oc-gapspane { gap: 4px; } }
+.ph .round-body > .oc-nav { flex-wrap: wrap; gap: 6px 8px; }
+.ph .oc-dots { order: -1; flex: 1 1 100%; padding: 0; gap: 6px; }
+.ph .oc-dot { font-size: 17px; }
+.ph .oc-navbtn { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 12px; font-size: 17px; }
+.ph .oc-backres { width: 100%; min-width: 0; margin: 0; }
+.ph-land .round-body > .oc-split { flex-direction: row; }
+.ph-land .oc-textpane { flex: 0.85 1 0; max-height: none; min-height: 0; }
+.ph-land .oc-split.is-text-open .oc-textpane { flex: 0.9 1 0; }
+.ph-land .oc-qpane { padding-top: 4px; padding-bottom: 4px; gap: 4px; }
+.ph-land .oc-texthead .read-btn, .ph-land .oc-texthead .btn.ph-expand { min-height: 44px; padding: 0 12px; }
+.ph-land .oc-qpane, .ph-land .oc-qpane[data-kind="gaps"] { flex: 1 1 0; min-height: 0; }
+.ph-land .oc-split.is-text-open .oc-qpane { min-height: 0; }
+.ph-land .oc-intro, .ph-land .oc-split.is-text-open .oc-intro { display: none; }
+.ph-land .oc-opts.is-grid { grid-template-columns: minmax(0, 1fr); }   /* the answer pane is narrow: one column keeps an answer beside the text */
+.ph-land .round-body > .oc-nav { flex-wrap: nowrap; }
+.ph-land .oc-dots { order: 0; flex: 1 1 auto; }
+.ph-land .oc-navbtn { flex: 0 0 auto; min-width: 96px; }
+.ph-land .oc-backres { width: auto; min-width: 200px; }
+
+/* results: score, skill report and review in one scrolling column, the buttons pinned under it */
+.ph .oc-results { padding-bottom: 0; overflow-y: auto; overflow-x: hidden; gap: 12px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+.ph .oc-res-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+.ph .oc-res-scorebox { width: 100%; }
+.ph .oc-res-score { font-size: 48px; }
+.ph .oc-res-warm { font-size: 18px; }
+.ph .oc-res-best, .ph .oc-res-time { font-size: 15px; }
+.ph .oc-res-label { font-size: 15px; }
+.ph .oc-res-body { display: flex; flex-direction: column; flex: none; min-height: 0; gap: 12px; }
+.ph .oc-skills, .ph .oc-reviewbox { overflow: visible; padding: 10px 12px 12px; flex: none; }
+.ph .oc-skill-list { display: flex; flex-direction: column; gap: 8px; }
+.ph .oc-skill { font-size: 16px; }
+.ph .oc-practise { font-size: 16px; }
+.ph .oc-skills-h { font-size: 19px; }
+.ph .oc-review { overflow: visible; flex: none; padding-right: 0; }
+.ph .oc-rgroup { font-size: 16px; }
+.ph .oc-ritem { min-height: 48px; font-size: 16px; }
+.ph .oc-rq { font-size: 16px; } .ph .oc-rline { font-size: 15px; } .ph .oc-rex { font-size: 14px; }
+.ph .oc-res-btns { position: sticky; bottom: 0; z-index: 5; flex-wrap: nowrap; gap: 8px; padding: 8px 0 max(10px, var(--sa-b)); background: var(--paper); box-shadow: 0 -6px 0 var(--paper); }
+.ph .oc-res-btns .btn { flex: 1 1 0; min-width: 0; padding: 0 8px; font-size: 16px; }
+/* phone portrait: the question pane is only as tall as its content (the text pane takes the rest); More text caps it */
+.ph-port .oc-qpane, .ph-port .oc-qpane[data-kind="gaps"] { flex: 0 1 auto; }
+.ph-port .oc-split.is-text-open .oc-qpane { max-height: calc(var(--uh) * 30); }
+
+/* results: the pinned button bar must not cover rows scrolled into view */
+.ph .oc-results { scroll-padding-bottom: calc(var(--sa-b) + 72px); }
+
+/* missing sentences on a portrait phone: the text keeps 3 lines (chip lines are taller), the answer pane gives way first.
+   Its chip row stays pinned at the top of the pane and the sentence list scrolls under it. */
+.ph-port .oc-split:not(.is-text-open):has([data-kind="gaps"]) .oc-textpane { min-height: 214px; }
+.ph-port .oc-split.is-text-open .oc-qpane[data-kind="gaps"] { min-height: 118px; scroll-padding-top: 0; }
+.ph-port .oc-qpane[data-kind="gaps"] { min-height: 140px; scroll-padding-top: var(--chips-h, 0px); }
+.ph-port .oc-split:not(.is-text-open) .oc-qpane.chips-pin[data-kind="gaps"] .oc-gapchips { position: sticky; top: 0; z-index: 3; background: #fff; padding-bottom: 4px; }
+@media (max-height: 600px) { .ph-port .oc-qpane[data-kind="gaps"] .oc-instrrow { display: none; } .ph-port .oc-qpane[data-kind="gaps"] { min-height: 140px; } }
+.ph-port .oc-split.is-text-open .oc-qpane[data-kind="gaps"] { max-height: calc(var(--uh) * 22); }
+@media (max-height: 700px) { .ph-port .oc-split.is-text-open .oc-qpane[data-kind="gaps"] .oc-instrrow { display: none; } }
+.ph-land .oc-split:has([data-kind="gaps"]) .oc-textpane { flex-grow: 1; }
+.ph-land .oc-split:has([data-kind="gaps"]) .oc-textpane .oc-texthead { padding-top: 2px; padding-bottom: 2px; }
+.ph-land .oc-split:has([data-kind="gaps"]) .oc-textpane { padding-top: 3px; padding-bottom: 3px; gap: 2px; }

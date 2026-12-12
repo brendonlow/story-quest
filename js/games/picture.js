@@ -94,7 +94,7 @@
   SQ.registerGame('picture', {
     mount: function (root, round, api) {
       var sc = round.scene;
-      var timers = [], offs = [], ro = null, dead = false;
+      var timers = [], offs = [], ro = null, mo = null, dead = false;
       var where = {};                      // sticker id -> slot id (absent = in the tray)
       var locked = {};                     // sticker id -> true
       var sel = null, mistakes = 0, busy = false;
@@ -111,8 +111,9 @@
         var p = el('p', { class: 'story-text pic-sent', dataset: { sentence: i }, text: s });
         sentEls.push(p); sentList.appendChild(p);
       });
+      var layoutEl = el('div', 'pic-layout');
       var left = el('div', 'pic-left panel panel-soft', [
-        el('div', 'pic-left-head', [el('div', { class: 'label-muted', text: 'Read it, then build it!' }), SQ.ui.readButton(function () { return round.sentences.join(' '); })]),
+        el('div', 'pic-left-head', [el('div', { class: 'label-muted', text: 'Read it, then build it!' }), el('span', 'pic-left-btns', [SQ.ui.readButton(function () { return round.sentences.join(' '); }), SQ.ui.expandButton(layoutEl)])]),
         sentList
       ]);
 
@@ -126,14 +127,14 @@
         d.addEventListener('click', function () { tapSlot(s.id); });
         slotEls[s.id] = d; scene.appendChild(d);
       });
-      var stage = el('div', 'pic-stage', [scene]);
+      var stage = SQ.ui.pscroller(el('div', 'pic-stage', [scene]));
 
       var tray = el('div', 'pic-tray panel');
       tray.addEventListener('click', function () { tapTray(); });
       var tada = el('button', { class: 'btn btn-primary pic-tada', type: 'button', disabled: true, dataset: { act: 'tada' }, text: 'Ta-da! 🎉', onClick: check });
       var bar = el('div', 'pic-bar', [tray, tada]);
       var right = el('div', 'pic-right', [stage, bar]);
-      var layoutEl = el('div', 'pic-layout', [left, right]);
+      layoutEl.appendChild(left); layoutEl.appendChild(right);
       root.appendChild(layoutEl);
 
       var order = SQ.ui.shuffle(sc.stickers.map(function (s) { return s.id; }));
@@ -163,6 +164,14 @@
       /* ----- sizing: keep the scene 4:3 and fit it to the stage ----- */
       function fit() {
         var w = stage.clientWidth, h = stage.clientHeight;
+        if (SQ.phone.is()) {
+          // phones: css/picture.css sizes the scene from the stage (full width, 4:3 by padding), so it is right in the same
+          // layout pass as any change of the stage (More text, a scrollbar, rotation) with no timing involved; only the
+          // unit the stickers scale with is measured here
+          scene.style.width = ''; scene.style.height = '';
+          if (scene.offsetWidth) scene.style.setProperty('--u', (scene.offsetWidth / 100) + 'px');
+          return;
+        }
         if (!w || !h) return;
         var sw = Math.floor(Math.min(w, h * 4 / 3));
         scene.style.width = sw + 'px';
@@ -171,6 +180,8 @@
       }
       if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(fit); ro.observe(stage); }
       else { window.addEventListener('resize', fit); offs.push(function () { window.removeEventListener('resize', fit); }); }
+      // More text / Less text changes the layout without a frame being needed: re-measure at once (a microtask), not at the next frame
+      if (typeof MutationObserver === 'function') { mo = new MutationObserver(fit); mo.observe(layoutEl, { attributes: true, attributeFilter: ['class'] }); }
       fit();
 
       /* ----- state ----- */
@@ -276,6 +287,7 @@
         timers.forEach(clearTimeout);
         offs.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
         if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
         SQ.speech.stop();
       };
     }

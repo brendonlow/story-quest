@@ -20,6 +20,8 @@
 .dt-row.is-tried { background: #EEF0F4; color: #4B5563; border-color: #B8BFCC; cursor: default; box-shadow: none; }
 .dt-mark { font-size: 28px; flex: none; }
 
+.dt-task { display: contents; }
+.ph-head { display: none; }
 .dt-side { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; --fox: clamp(60px, calc(var(--uh) * 13), 112px); }
 .dt-pipwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
 .dt-fox {
@@ -70,3 +72,41 @@
 }
 /* tiny windows: the game area scrolls instead of squashing */
 @media (max-height: 560px) { .dt { min-height: 520px; } }
+
+/* ---------- phone: sentences in their own pane (More text grows it), the question under it, buttons pinned ---------- */
+.ph .ph-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding-right: 6px; }
+.ph .dt { min-height: 0; }
+.ph .dt-story { flex-direction: column; gap: 4px; padding: 6px 4px 6px 10px; }
+.ph .dt-list { gap: 6px; padding: 2px 6px 6px 2px; }
+.ph .dt-row { flex: none; min-height: 48px; max-height: none; padding: 6px 12px; border-radius: 14px; box-shadow: 0 3px 0 rgba(31, 42, 68, .15); }
+.ph .dt-row.story-text, .ph .dt-story.is-dense .dt-row.story-text { font-size: 17px; line-height: 1.3; }
+.ph .dt-mark { font-size: 22px; }
+.ph .dt-side { min-height: 0; min-width: 0; gap: 8px; --fox: 44px; }
+.ph .dt-task { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; padding-bottom: 6px; }
+.ph .dt-task > * { flex: none; }
+.ph .dt-pipwrap { flex-direction: row; align-items: center; gap: 14px; }
+.ph .dt-fox { --fox: 44px; }
+.ph .dt-glass { right: -8px; bottom: -4px; }
+.ph .dt-bubble { flex: 1; min-width: 0; padding: 8px 12px; text-align: left; }
+.ph .dt-bubble::before { top: 50%; left: -12px; transform: translateY(-50%) rotate(-45deg); }
+.ph .dt-q { font-size: 17px; line-height: 1.25; }
+.ph .dt-hint { font-size: 16px; }
+.ph .dt-instr { font-size: 15px; text-align: left; }
+.ph .dt-explain { padding: 8px 12px; font-size: 16px; }
+.ph .dt-solved { margin-top: 0; padding: 12px; }
+.ph .dt-case { font-size: 24px; }
+.ph .dt-solved-line { font-size: 17px; }
+.ph .dt-actions { flex-direction: row; margin-top: 0; padding-bottom: 0; gap: 8px; }
+.ph .dt-actions .btn { flex: 1 1 auto; width: auto; padding: 0 12px; }
+.ph .dt-actions .read-btn { flex: 0 0 auto; }
+.ph-land .dt-actions .read-btn .rb-label { display: none; }   /* landscape: the dock is narrow, the speaker icon is enough (it has an aria-label) */
+/* portrait: the text pane ~ 36% of the height, 58% when expanded; the question pane takes the rest and scrolls */
+.ph-port .dt { display: flex; flex-direction: column; }
+.ph-port .dt-story { flex: 1 1 0; max-height: none; min-height: 134px; }   /* the text takes all the height the task does not need */
+.ph-port .dt-side { flex: 0 1 auto; min-height: 110px; }
+.ph-port .dt-task { flex: 0 1 auto; }
+.ph-port .dt.is-text-open .dt-side { max-height: calc(var(--uh) * 30); }   /* More text: the task gives way */
+/* landscape: text beside the task */
+.ph-land .dt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ph-land .dt.is-text-open { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.ph-land .dt-story { max-height: none; }

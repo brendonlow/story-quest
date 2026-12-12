@@ -1,6 +1,5 @@
 // Story Quest drag games test (Story Train + Picture It!). Run: node story-quest/tests/drag-games.test.mjs
 // Starts its own static server and headless Chrome (CDP, touch emulation), and kills only those.
-import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -8,30 +7,26 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(here, '..');
 const shotDir = path.resolve(here, '../.shots');
-const HTTP_PORT = process.env.SQ_DRAG_PORT || '8222';
-const CDP_PORT = process.env.SQ_DRAG_CDP || '9335';
+import { startHarness } from './lib/harness.mjs';
+const harness = await startHarness({ name: 'drag', httpEnv: 'SQ_DRAG_PORT', httpDefault: '8342', cdpEnv: 'SQ_DRAG_CDP', cdpDefault: '9442', userData: '/tmp/chrome-sq-drag' });
+const { HTTP_PORT, CDP_PORT } = harness;
 const BASE = `http://127.0.0.1:${HTTP_PORT}/`;
 mkdirSync(shotDir, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn('python3', ['-m', 'http.server', HTTP_PORT, '--bind', '127.0.0.1'], { cwd: siteDir, stdio: 'ignore' });
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--mute-audio',
-  `--user-data-dir=${process.env.SQ_USER_DATA || '/tmp/chrome-sq-drag'}`, '--window-size=1024,768'], { stdio: 'ignore' });
 
 let failures = 0;
-const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
-const cleanup = () => { try { chrome.kill(); } catch {} try { server.kill(); } catch {} };
+const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); globalThis.__sqLast = msg.slice(0, 100); if (!cond) failures++; };
 
 async function main() {
   let ver;
   for (let i = 0; i < 60; i++) {
-    try { ver = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json(); break; } catch { await sleep(500); }
+    try { ver = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(5000) })).json(); break; } catch { await sleep(500); }
   }
   if (!ver) throw new Error('Chrome did not start');
-  const tab = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+  const tab = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(15000) })).json();
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((r, j) => { ws.onopen = r; setTimeout(() => j(new Error('TIMEOUT: DevTools websocket did not open in 15s')), 15000); });
   let id = 0; const pending = new Map(); const problems = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -41,13 +36,20 @@ async function main() {
     if (d.method === 'Network.loadingFailed') problems.push('request failed: ' + d.params.errorText + ' ' + d.params.requestId);
     if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) problems.push('HTTP ' + d.params.response.status + ' ' + d.params.response.url);
   };
-  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const rawSend = (method, params = {}, ms = 30000) => new Promise((res, rej) => {   // a CDP call that never answers fails loudly, naming where the run was
+    const i = ++id;
+    const timer = setTimeout(() => { pending.delete(i); rej(new Error(`TIMEOUT: CDP ${method}${params && params.type ? ' ' + params.type : ''} got no reply in ${ms / 1000}s (state: ${globalThis.__sqState || 'n/a'}; last check: ${globalThis.__sqLast || 'none yet'})`)); }, ms);
+    pending.set(i, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
+  const send = harness.wrapSend(rawSend);
   const evalJs = async (expr) => {
     const r = await send('Runtime.evaluate', { expression: `(() => { ${/\breturn\b/.test(expr) ? expr : 'return (' + expr + ')'} })()`, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error('eval failed: ' + JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text));
     return r.result.value;
   };
   const wait = async (expr, label, ms = 9000) => {
+    globalThis.__sqState = 'waiting for ' + label;
     const t = Date.now();
     while (Date.now() - t < ms) { if (await evalJs(expr)) return true; await sleep(100); }
     throw new Error('timeout waiting for ' + label);
@@ -298,6 +300,35 @@ async function main() {
   for (const s of data.picture[1].scene.solution) await dragSel(`[data-sticker="${s.sticker}"]`, `[data-slot="${s.slot}"]`);
   await shot('picture-portrait-1.png');
 
+  // a drag that starts while the card is still gliding home from the previous drop must not be reset by the old glide's timer, and a press
+  // that never got its pointerup (a stalled page) must not leave the card dead (synthetic pointer events: no timing games with CDP input)
+  await size(1024, 768);
+  await nav(BASE + '?play=train:2&unlock=1');
+  await click('[data-act="jumble"]');
+  const glide = await evalJs(`return new Promise((resolve) => {
+    const card = document.querySelector('.tr-card[data-card="0"]'), slot = document.querySelector('.tr-slot[data-car="0"]');
+    const pt = (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const fire = (type, p, id) => card.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id || 7, pointerType: 'touch', isPrimary: true, clientX: p.x, clientY: p.y, buttons: type === 'pointerup' ? 0 : 1 }));
+    const a = pt(card), b = pt(slot);
+    const d = { x: b.x + 50, y: b.y + 30 };   // dropped off-centre, so the card has somewhere to glide to
+    fire('pointerdown', a); fire('pointermove', { x: a.x + 20, y: a.y + 20 }); fire('pointermove', d); fire('pointerup', d);       // dropped on carriage 1: the card glides in
+    setTimeout(() => {                                                                                                          // 60ms later (the glide lasts about 300ms): grab it again
+      const c = pt(card); fire('pointerdown', c); fire('pointermove', { x: c.x + 25, y: c.y + 25 });
+      setTimeout(() => {
+        const mid = { drag: card.classList.contains('is-dragging'), z: card.style.zIndex, t: card.style.transform };
+        fire('pointermove', { x: c.x + 40, y: c.y + 40 });
+        const moved = card.style.transform;
+        // a press that is never released (no pointerup, no pointercancel), then a new press with another pointer id: the card must still respond
+        fire('pointerdown', { x: c.x, y: c.y }, 8);
+        fire('pointermove', { x: c.x + 30, y: c.y + 30 }, 8);
+        setTimeout(() => resolve({ mid, moved, again: card.classList.contains('is-dragging'), t8: card.style.transform }), 100);
+      }, 420);
+    }, 60);
+  })`);
+  ok(glide.mid.drag && glide.mid.z === '1000' && /translate/.test(glide.mid.t), `drag started during the glide home is not reset by the old glide's timer (dragging ${glide.mid.drag}, z-index ${glide.mid.z}, transform ${glide.mid.t})`);
+  ok(/translate\(/.test(glide.moved), 'the card keeps following the pointer after the old glide timer would have fired');
+  ok(glide.again && /translate\(30px, 30px\)/.test(glide.t8), `a press that never got its pointerup does not leave the card dead: the next press starts a new drag from where it was pressed (${glide.t8})`);
+
   // leaving a round mid-game is clean
   await size(1024, 768);
   await nav(BASE + '?play=train:1&unlock=1');
@@ -306,8 +337,7 @@ async function main() {
   ok(await evalJs(`!!document.querySelector('.map-screen')`), 'closing a train round mid-game returns to the map');
 
   ok(problems.length === 0, 'zero console errors and failed requests' + (problems.length ? ': ' + problems.join(' | ') : ''));
-  console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
   ws.close();
 }
 
-main().catch((e) => { console.log('ERROR ' + e.message); failures++; }).finally(() => { cleanup(); process.exit(failures ? 1 : 0); });
+harness.run(main, () => failures);

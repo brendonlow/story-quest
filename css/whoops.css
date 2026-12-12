@@ -57,3 +57,44 @@
   .wh-main, .wh-phase2.has-story .wh-main { flex: 1 1 0; }
 }
 @media (max-height: 560px) { .wh-phase2 { min-height: 560px; } .wh-phase1 { min-height: 420px; } }
+
+/* ---------- phone: Bolt is a slim row, the real story opens above the retell, the fix chooser sits pinned under it ---------- */
+.ph .wh { min-height: 0; gap: 8px; }
+.ph .wh-phase1 { justify-content: flex-start; align-items: stretch; gap: 8px; min-height: 0; }
+.ph .wh-readcard { flex: 1 1 auto; width: 100%; padding: 10px 12px 12px; gap: 8px; }
+.ph .wh-readscroll { flex: 1 1 auto; padding-right: 6px; }
+.ph .wh-readtext { font-size: 18px; line-height: 1.5; }
+.ph .wh-readbtns { gap: 8px; flex-wrap: nowrap; }
+.ph .wh-readbtns .btn { flex: 1 1 auto; padding: 0 10px; }
+.ph .wh-readbtns .read-btn { flex: 0 0 auto; }
+.ph .wh-boltsmall { gap: 8px; }
+.ph .wh-boltsmall .wh-bolt-face { font-size: 30px; }
+.ph .wh-phase2 { flex-direction: column; min-height: 0; }
+.ph .wh-phase2 .wh-side { order: -1; width: auto; flex-direction: row; align-items: center; gap: 12px; }
+.ph .wh-phase2.has-story .wh-side { display: none; }
+.ph .wh-bolt { --b: 44px; box-shadow: 0 3px 0 rgba(31, 42, 68, .18); }
+.ph .wh-say { flex: 1; min-width: 0; padding: 6px 10px 6px 16px; font-size: 15px; text-align: left; box-shadow: none; }
+.ph .wh-say::before { top: 50%; left: -12px; transform: translateY(-50%) rotate(-45deg); }
+.ph .wh-story { flex: 0 1 auto; max-height: calc(var(--uh) * 40); min-height: 134px; padding: 6px 4px 8px 10px; }
+.ph .wh-story.is-text-open { max-height: calc(var(--uh) * 62); }
+.ph .wh-story .sp-text { font-size: 17px; line-height: 1.45; }
+.ph .wh-main, .ph .wh-phase2.has-story .wh-main { flex: 1 1 0; min-height: 0; gap: 8px; }
+.ph .wh-retellpanel { padding: 8px 4px 8px 12px; min-height: 100px; }
+.ph .wh-tok { font-size: 17px; min-height: 44px; line-height: 38px; }
+.ph .wh-chooser { padding: 8px 10px 10px; gap: 6px; box-shadow: 0 3px 0 rgba(31, 42, 68, .15); }
+.ph .wh-chooser-q { font-size: 17px; }
+.ph .wh-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph .wh-opt { flex: 1 1 96px; min-height: 48px; font-size: 17px; padding: 0 8px; }
+.ph-land .wh-phase2 { flex-direction: row; }
+.ph-land .wh-main, .ph-land .wh-phase2.has-story .wh-main { flex-direction: row; gap: 8px; }   /* retell | the fix chooser, side by side */
+.ph-land .wh-chooser { flex: 0 0 38%; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.ph-land .wh-chooser-q { font-size: 15px; line-height: 1.2; }
+.ph-land .wh-opt { flex: 1 1 64px; padding: 0 6px; }
+.ph-land .wh-phase2 .wh-side { display: none; }
+.ph-land .wh-story { flex: 0 0 32%; max-height: none; min-height: 0; }
+.ph-land .wh-story.is-text-open { flex-basis: 36%; }
+.ph-land .wh-phase2.has-story .wh-chooser { flex-basis: 44%; }
+.ph-land .wh-boltsmall { display: none; }
+
+/* phones: every word is at least a 40px-wide tap target; short words are centred in it so the sentence still reads as a sentence */
+.ph .wh-tok { min-width: 40px; text-align: center; }

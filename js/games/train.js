@@ -45,11 +45,11 @@
   SQ.registerGame('train', {
     mount: function (root, round, api) {
       var n = round.cards.length;
-      var timers = [], offs = [], ro = null, onWin = null, dead = false;
+      var timers = [], offs = [], ro = null, mo = null, onWin = null, dead = false;
       var slots = [], locked = [], tray = [];      // slots[car] = card index or null; tray = card indices
       var sel = null, mistakes = 0, busy = false, phase = 1;
       var cards = [], carEls = [], slotEls = [], rows = [];
-      var wrap, playEl, trainEl, trayEl, goBtn, engine, removeToggle = null, fitting = false;
+      var wrap, playEl, scrollEl, trainEl, trayEl, goBtn, engine, removeToggle = null, fitting = false;
 
       function later(fn, ms) { var t = setTimeout(function () { if (!dead) fn(); }, ms); timers.push(t); return t; }
 
@@ -102,6 +102,7 @@
             targets: function () { return slotEls.filter(function (s, k) { return !locked[k]; }).concat([trayEl]); },
             disabled: function () { return busy || cardLocked(i); },
             onStart: function () { sel = null; syncSel(); },
+            panX: function () { return SQ.phone.portrait() && cardInTray(i); }, // a sideways swipe in the card shelf scrolls the shelf
             onTap: function () { tapCard(i); },
             onDrop: function (t) {
               if (!t) return false;
@@ -132,13 +133,17 @@
         });
         removeToggle = api.topAction(toggle.btn);
 
-        playEl = el('div', 'tr-play', [
+        // tr-scroll holds the intro, the train and the cards: a plain pass-through on tablets, the scrolling area on phones
+        // (so the Go button stays pinned under it)
+        // (portrait phones: the train scrolls, the cards sit in a pinned shelf under it; landscape phones: the whole play area scrolls)
+        scrollEl = SQ.ui.pscroller(el('div', 'tr-scroll', [
           el('p', { class: 'tr-intro', text: 'Uh oh, the story got jumbled! Put the cards on the train in the right order.' }),
-          trainEl, trayEl,
-          el('div', 'tr-bar', [goBtn])
-        ]);
+          trainEl
+        ]));
+        playEl = SQ.ui.pscroller(el('div', 'tr-play', [scrollEl, trayEl, el('div', 'tr-bar', [goBtn])]));
         wrap.appendChild(storyPanel);
         wrap.appendChild(playEl);
+        if (typeof MutationObserver === 'function') { mo = new MutationObserver(layout); mo.observe(storyPanel, { attributes: true, attributeFilter: ['class'] }); }   // More text: re-fit now, not at the next frame
 
         layout();
         render();
@@ -180,8 +185,60 @@
       }
       function playFits() { return playEl.scrollHeight <= playEl.clientHeight + 1 && playEl.scrollWidth <= playEl.clientWidth + 1; }
       function textFits() { return cards.every(function (c) { return c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1; }); }
+      // Phones: a plain grid (2 columns, 3 in landscape) inside a scrolling area. The card height is the smallest that
+      // keeps every card's text whole, so nothing is measured against the screen height and nothing is squeezed.
+      function phoneLayout() {
+        var port = SQ.phone.portrait();
+        var panel = wrap.querySelector('.tr-story-panel');
+        var cols3 = !port && wrap.classList.contains('has-story') && !!panel && !panel.classList.contains('is-text-open');   // landscape, story open: story | carriages | cards
+        wrap.classList.toggle('is-cols3', cols3);
+        var W = (port || cols3 ? scrollEl : playEl).clientWidth;
+        if (!W) return;
+        fitting = true;
+        try {
+          var cols = cols3 ? 1 : W >= 520 ? 3 : 2;
+          wrap.style.setProperty('--cols', cols);
+          // shelf cards are as wide as a carriage's card, so the text wraps the same in both places
+          wrap.style.setProperty('--cwp', (Math.floor((W - 4 - 10 * (cols - 1)) / cols) + 6) + 'px');
+          wrap.style.setProperty('--fs', '14px');
+          wrap.style.setProperty('--es', '28px');
+          wrap.classList.remove('no-emoji');
+          playEl.classList.remove('is-compact', 'is-tiny');
+          if (trainEl._split !== n) {
+            trainEl._split = n;
+            rows.forEach(function (r) { r.remove(); });
+            var row = el('div', 'tr-row'); row.appendChild(engine);
+            for (var k = 0; k < n; k++) row.appendChild(carEls[k]);
+            rows = [row];
+            trainEl.appendChild(row);
+          }
+          trayEl.style.minHeight = '';
+          var hs = [100, 110, 122, 136, 152], q;
+          if (cols3) {
+            // two whole carriages must fit the carriage column (each is the card height plus 17px of wheels; 12px above the first for the
+            // badge and 12px between): the smallest card height that keeps its text whole; the little picture goes first if that is too tall
+            var chMax = Math.floor((scrollEl.clientHeight - 12 - 12 - 34 - 4) / 2), picked = 0;
+            [[28, [72, 76, 80, 84, 88, 92, 96, 100, 110, 122, 136, 152]], [0, [52, 60, 68, 76, 84, 92, 100, 110, 122, 136, 152]]].forEach(function (v) {
+              if (picked) return;
+              wrap.style.setProperty('--es', v[0] + 'px'); wrap.classList.toggle('no-emoji', !v[0]);
+              for (var k = 0; k < v[1].length; k++) {
+                wrap.style.setProperty('--ch', v[1][k] + 'px');
+                if (textFits() && (v[1][k] <= chMax || !v[0])) { picked = v[1][k]; return; }
+              }
+            });
+            if (!picked) { wrap.style.setProperty('--ch', '152px'); }
+            return;
+          }
+          for (q = 0; q < hs.length; q++) { wrap.style.setProperty('--ch', hs[q] + 'px'); if (textFits()) break; }
+          if (q >= 3 && SQ.phone.portrait()) {   // text needs 4+ lines (wide font): drop the little picture to keep the cards short
+            wrap.classList.add('no-emoji');
+            for (q = 0; q < hs.length; q++) { wrap.style.setProperty('--ch', (hs[q] - 20) + 'px'); if (textFits()) break; }
+          }
+        } finally { fitting = false; }
+      }
       function layout() {
         if (phase !== 2 || !playEl || fitting) return;
+        if (SQ.phone.is()) { phoneLayout(); return; }
         var W = playEl.clientWidth, H = playEl.clientHeight;
         if (!W || !H) return;
         fitting = true;
@@ -235,6 +292,7 @@
       }
 
       /* ----- state moves ----- */
+      function cardInTray(c) { return slots.indexOf(c) < 0; }
       function cardLocked(c) { var k = slots.indexOf(c); return k >= 0 && locked[k]; }
       function place(c, to) {
         var from = slots.indexOf(c);
@@ -271,6 +329,9 @@
           c.classList.toggle('is-locked', cardLocked(i));
         });
         syncSel();
+        // phone portrait card shelf: after its cards change, start it from the left so the first remaining card is whole
+        // (otherwise a shelf scrolled right to reach a card stays scrolled with the first cards hidden off the left edge)
+        if (SQ.phone.is() && SQ.phone.portrait()) trayEl.scrollLeft = 0;
         goBtn.disabled = busy || slots.some(function (v) { return v === null; });
         if (before) cards.forEach(function (c, i) { if (i !== skip && before[i]) SQ.drag.flip(c, before[i]); });
       }
@@ -351,6 +412,7 @@
         timers.forEach(clearTimeout);
         offs.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
         if (ro) ro.disconnect();
+        if (mo) mo.disconnect();
         if (removeToggle) removeToggle();
         SQ.speech.stop();
       };

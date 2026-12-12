@@ -17,17 +17,40 @@
   // iPad Safari's tab/address bars make the visible area shorter than 100vh, so the app height comes from
   // visualViewport (innerHeight as fallback) and lands in --app-h. --uh is "1% of the visible height" for clamp().
   var docEl = document.documentElement;
+  // Phones: narrower than 600px or shorter than 480px (of the visible area). Tablets keep their own, larger layouts.
+  // html.ph marks a phone, html.ph-port / html.ph-land its orientation (the CSS and the games key off these).
+  var saFlag = parseFloat(params.get('safearea')); // debug: ?safearea=<px> simulates a notch / home indicator (real env() values when absent)
   function sizeApp() {
     var vv = window.visualViewport;
     var h = Math.round((vv && vv.height) || window.innerHeight || 0);
+    var w = Math.round((vv && vv.width) || window.innerWidth || 0);
     if (!h) return;
     docEl.style.setProperty('--app-h', h + 'px');
     docEl.style.setProperty('--uh', (h / 100) + 'px');
+    var phone = w < 600 || h < 480, land = w > h;
+    docEl.classList.toggle('ph', phone);
+    docEl.classList.toggle('ph-land', phone && land);
+    docEl.classList.toggle('ph-port', phone && !land);
+    if (saFlag > 0) {
+      // like a real phone: the home indicator is always there (a slimmer one in landscape, 21px for 34px), the notch insets sit on the sides in landscape only
+      docEl.style.setProperty('--sa-b', (land ? Math.round(saFlag * 0.6) : saFlag) + 'px');
+      docEl.style.setProperty('--sa-l', (land ? saFlag : 0) + 'px');
+      docEl.style.setProperty('--sa-r', (land ? saFlag : 0) + 'px');
+    }
+    if (SQ.phone && SQ.phone.changed) SQ.phone.changed();
   }
+  SQ.phone = {
+    is: function () { return docEl.classList.contains('ph'); },
+    landscape: function () { return docEl.classList.contains('ph-land'); },
+    portrait: function () { return docEl.classList.contains('ph-port'); },
+    measure: function () { sizeApp(); },
+    changed: null
+  };
   sizeApp();
   window.addEventListener('resize', sizeApp);
+  window.addEventListener('pageshow', sizeApp);
   window.addEventListener('orientationchange', function () { sizeApp(); setTimeout(sizeApp, 250); });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', sizeApp);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', sizeApp); window.visualViewport.addEventListener('scroll', sizeApp); } // the address bar collapsing
   // Debug: ?widefont=1 widens every glyph a little, to stand in for the wider SF Rounded on a real iPad.
   if (params.get('widefont') === '1') docEl.classList.add('widefont');
 
@@ -288,15 +311,30 @@
   // rubber-bands, a dragged card or sticker never scrolls anything, and a text panel that has reached its end
   // does not hand the swipe on to the page.
   var lastY = 0;
-  document.addEventListener('touchstart', function (e) { if (e.touches[0]) lastY = e.touches[0].clientY; }, { passive: true });
+  // A node a finger may scroll: any ancestor with overflow auto/scroll that really has more to show.
+  // A modal overlay is a boundary: what is under it never scrolls from a touch on it.
+  function scrollableUp(t) {
+    var stop = t.closest ? t.closest('.overlay') : null;
+    for (var n = t; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+      if (stop && !stop.contains(n)) break;
+      var oy = getComputedStyle(n).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight - n.clientHeight > 1) return n;
+    }
+    return null;
+  }
+  var lastX = 0;
+  document.addEventListener('touchstart', function (e) { if (e.touches[0]) { lastY = e.touches[0].clientY; lastX = e.touches[0].clientX; } }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     if (!e.cancelable) return;
     var t = e.target, y = e.touches[0] ? e.touches[0].clientY : lastY, dy = y - lastY;
-    lastY = y;
+    var x = e.touches[0] ? e.touches[0].clientX : lastX, dx = x - lastX;
+    lastY = y; lastX = x;
+    // a sideways swipe that starts on a card in the phone card shelf scrolls the shelf (the drag helper stands aside for it)
+    if (e.touches.length === 1 && t && t.closest && Math.abs(dx) > Math.abs(dy) && !t.closest('.is-dragging') && t.closest('.ph-port .tr-tray')) return;
     if (e.touches.length > 1 || !t || !t.closest || t.closest('.tr-card, .pic-sticker, .is-dragging')) { e.preventDefault(); return; }
-    for (var n = t.closest('.sq-scroll'); n; n = n.parentElement && n.parentElement.closest('.sq-scroll')) {
+    for (var n = scrollableUp(t); n; n = n.parentElement ? scrollableUp(n.parentElement) : null) {
       var max = n.scrollHeight - n.clientHeight;
-      if (max > 1 && ((dy < 0 && n.scrollTop < max - 1) || (dy > 0 && n.scrollTop > 0) || dy === 0)) return; // this panel can take it
+      if ((dy < 0 && n.scrollTop < max - 1) || (dy > 0 && n.scrollTop > 0) || dy === 0) return; // this panel can take it
     }
     e.preventDefault();
   }, { passive: false });
@@ -356,13 +394,65 @@
     return node;
   }
 
+  // Phone-only inner scroller (css/base.css: .ph .ph-scroll): the same soft "more below" fade as scroller(), but it is
+  // a plain block on tablets, so the tablet layouts and their checks do not see it.
+  function pscroller(node) {
+    node.classList.add('ph-scroll');
+    function sync() {
+      node.classList.toggle('has-more', node.scrollHeight - node.clientHeight > 2 && node.scrollTop + node.clientHeight < node.scrollHeight - 2);
+    }
+    node.addEventListener('scroll', sync, { passive: true });
+    if (typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(sync);
+      ro.observe(node);
+      Array.prototype.forEach.call(node.children, function (c) { ro.observe(c); });
+    }
+    setTimeout(sync, 0);
+    return node;
+  }
+
   SQ.ui = {
     el: el,
     shuffle: shuffle,
     scroller: scroller,
+    pscroller: pscroller,
+    // Phone "⤢ More text" / "Less text" control. It toggles .is-text-open on `target` (the game root or the story panel),
+    // which the phone CSS uses to grow the text pane to most of the screen and back. Hidden on tablets.
+    expandButton: function (target) {
+      var lbl = el('span', { class: 'ph-lbl', text: 'More text' });
+      var btn = el('button', { class: 'btn btn-ghost ph-expand', type: 'button', 'aria-expanded': 'false', dataset: { act: 'text-expand' } }, [el('span', { class: 'ph-ico', text: '⤢', 'aria-hidden': 'true' }), lbl]);
+      btn.addEventListener('click', function () {
+        SQ.audio.play('tap');
+        var on = !target.classList.contains('is-text-open');
+        target.classList.toggle('is-text-open', on);
+        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        btn.firstChild.textContent = on ? '⤡' : '⤢';
+        lbl.textContent = on ? 'Less text' : 'More text';
+        fitCheck();
+      });
+      // When the whole text already fits in its pane there is nothing more to show: hide the button (never while the pane is grown).
+      var raf = 0;
+      function fitCheck() {
+        raf = 0;
+        if (!btn.isConnected) return;
+        var pane = btn.closest('.panel') || target, sc = pane.querySelector('.sq-scroll, .ph-scroll');
+        if (!sc) return;
+        var open = target.classList.contains('is-text-open');
+        btn.classList.toggle('is-fit', !open && sc.scrollHeight <= sc.clientHeight + 1);
+      }
+      function later() { if (!raf) raf = requestAnimationFrame(fitCheck); }
+      setTimeout(function () {
+        if (!btn.isConnected) return;
+        var pane = btn.closest('.panel') || target;
+        if (typeof ResizeObserver === 'function') { var ro = new ResizeObserver(later); ro.observe(pane); var sc = pane.querySelector('.sq-scroll, .ph-scroll'); if (sc) ro.observe(sc); }
+        if (typeof MutationObserver === 'function') new MutationObserver(later).observe(pane, { childList: true, subtree: true, characterData: true });
+        fitCheck();
+      }, 0);
+      return btn;
+    },
     // "📖 Story" style toggle for the round top bar. open() / close() / isOpen() keep it in step with the game's panel.
     storyToggle: function (label, onChange) {
-      var btn = el('button', { class: 'btn btn-sun story-toggle', type: 'button', 'aria-pressed': 'false', dataset: { act: 'story-toggle' } }, [el('span', { class: 'st-ico', text: '📖', 'aria-hidden': 'true' }), el('span', { text: label })]);
+      var btn = el('button', { class: 'btn btn-sun story-toggle', type: 'button', 'aria-pressed': 'false', 'aria-label': label, dataset: { act: 'story-toggle' } }, [el('span', { class: 'st-ico', text: '📖', 'aria-hidden': 'true' }), el('span', { class: 'st-label', text: label })]);
       var isOpen = false;
       function set(v) { isOpen = !!v; btn.classList.toggle('is-on', isOpen); btn.setAttribute('aria-pressed', isOpen ? 'true' : 'false'); onChange(isOpen); }
       btn.addEventListener('click', function () { SQ.audio.play('tap'); set(!isOpen); });
@@ -371,17 +461,21 @@
     // The story text in a panel that shares the screen: a head (label + read-it-to-me) and a scrolling body.
     storyPanel: function (label, getText, cls) {
       var body = scroller(el('div', 'sp-body', [el('p', { class: 'story-text sp-text', text: getText() })]));
-      return el('section', { class: 'story-panel panel panel-soft ' + (cls || ''), 'aria-label': label }, [
-        el('div', 'sp-head', [el('span', { class: 'label-muted', text: '📖 ' + label }), SQ.ui.readButton(getText)]),
+      var btns = el('span', 'sp-btns', [SQ.ui.readButton(getText)]);
+      var panel = el('section', { class: 'story-panel panel panel-soft ' + (cls || ''), 'aria-label': label }, [
+        el('div', 'sp-head', [el('span', { class: 'label-muted', text: '📖 ' + label }), btns]),
         body
       ]);
+      btns.appendChild(SQ.ui.expandButton(panel)); // phones: "More text" grows the panel
+      return panel;
     },
     readButton: function (getText) {
-      var label = el('span', { text: 'Read it to me' });
-      var btn = el('button', { class: 'btn btn-ghost read-btn', type: 'button' }, [el('span', { text: '🔊' }), label]);
+      var label = el('span', { class: 'rb-label', text: 'Read it to me' });
+      var btn = el('button', { class: 'btn btn-ghost read-btn', type: 'button', 'aria-label': 'Read it to me' }, [el('span', { text: '🔊' }), label]);
       function sync() {
         var on = speech.speaking && speech.owner === btn;
         label.textContent = on ? 'Stop reading' : 'Read it to me';
+        btn.setAttribute('aria-label', label.textContent);
         btn.firstChild.textContent = on ? '⏹' : '🔊';
       }
       speech.subs.push({ fn: sync, alive: function () { if (btn.isConnected) btn._seen = true; return btn.isConnected || !btn._seen; } });

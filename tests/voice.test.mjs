@@ -1,27 +1,22 @@
 // Story Quest voice test. Run: node tests/voice.test.mjs
 // Unit-tests SQ.speech.rank, then drives the real UI with a stubbed speechSynthesis. Starts its own server + headless Chrome, kills only those.
-import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(here, '..');
-const HTTP_PORT = process.env.SQ_VOICE_PORT || '8231';
-const CDP_PORT = process.env.SQ_VOICE_CDP || '9341';
+import { startHarness } from './lib/harness.mjs';
+const harness = await startHarness({ name: 'voice', httpEnv: 'SQ_VOICE_PORT', httpDefault: '8343', cdpEnv: 'SQ_VOICE_CDP', cdpDefault: '9443', userData: '/tmp/chrome-sq-voice' });
+const { HTTP_PORT, CDP_PORT } = harness;
 const SHOT_DIR = process.env.SQ_VOICE_SHOTS || new URL('../.shots', import.meta.url).pathname;
 const BASE = `http://127.0.0.1:${HTTP_PORT}/`;
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn('python3', ['-m', 'http.server', HTTP_PORT, '--bind', '127.0.0.1'], { cwd: siteDir, stdio: 'ignore' });
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--mute-audio',
-  `--user-data-dir=${process.env.SQ_USER_DATA || '/tmp/chrome-sq-voice'}`, '--window-size=1024,768'], { stdio: 'ignore' });
 
 let failures = 0;
-const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; };
-const cleanup = () => { try { chrome.kill(); } catch {} try { server.kill(); } catch {} };
+const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); globalThis.__sqLast = msg.slice(0, 100); if (!cond) failures++; };
 
 // Installed before every page load. sessionStorage.sqstub = 'none' removes speech entirely.
 const STUB = `(() => {
@@ -48,11 +43,11 @@ const STUB = `(() => {
 
 async function main() {
   let ver;
-  for (let i = 0; i < 60; i++) { try { ver = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json(); break; } catch { await sleep(500); } }
+  for (let i = 0; i < 60; i++) { try { ver = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(5000) })).json(); break; } catch { await sleep(500); } }
   if (!ver) throw new Error('Chrome did not start');
-  const tab = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT' })).json();
+  const tab = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(15000) })).json();
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((r, j) => { ws.onopen = r; setTimeout(() => j(new Error('TIMEOUT: DevTools websocket did not open in 15s')), 15000); });
   let id = 0; const pending = new Map(); const problems = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -61,13 +56,20 @@ async function main() {
     if (d.method === 'Runtime.consoleAPICalled' && (d.params.type === 'error' || d.params.type === 'warning')) problems.push('console.' + d.params.type + ': ' + d.params.args.map((a) => a.value || a.description).join(' '));
     if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) problems.push('HTTP ' + d.params.response.status + ' ' + d.params.response.url);
   };
-  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+  const rawSend = (method, params = {}, ms = 30000) => new Promise((res, rej) => {   // a CDP call that never answers fails loudly, naming where the run was
+    const i = ++id;
+    const timer = setTimeout(() => { pending.delete(i); rej(new Error(`TIMEOUT: CDP ${method}${params && params.type ? ' ' + params.type : ''} got no reply in ${ms / 1000}s (state: ${globalThis.__sqState || 'n/a'}; last check: ${globalThis.__sqLast || 'none yet'})`)); }, ms);
+    pending.set(i, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
+  const send = harness.wrapSend(rawSend);
   const evalJs = async (expr) => {
     const r = await send('Runtime.evaluate', { expression: `(() => { ${/\breturn\b/.test(expr) ? expr : 'return (' + expr + ')'} })()`, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error('eval failed: ' + JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text));
     return r.result.value;
   };
   const wait = async (expr, label, ms = 8000) => {
+    globalThis.__sqState = 'waiting for ' + label;
     const t = Date.now();
     while (Date.now() - t < ms) { if (await evalJs(expr)) return true; await sleep(100); }
     throw new Error('timeout waiting for ' + label);
@@ -183,8 +185,7 @@ async function main() {
   await click('[data-act="close"]');
 
   ok(problems.length === 0, 'zero console errors and failed requests' + (problems.length ? ': ' + problems.join(' | ') : ''));
-  console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
   ws.close();
 }
 
-main().catch((e) => { console.log('ERROR ' + e.message); failures++; }).finally(() => { cleanup(); process.exit(failures ? 1 : 0); });
+harness.run(main, () => failures);

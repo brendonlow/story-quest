@@ -107,6 +107,9 @@
       // The sentence list is the flexible part: it shrinks and scrolls inside the panel while the question and buttons stay put.
       var list = SQ.ui.scroller(el('div', 'dt-list'));
       var story = el('div', 'dt-story panel panel-soft' + (round.sentences.length > 5 ? ' is-dense' : ''), [list]);
+      var wrap = el('div', 'dt');
+      // phones: a head over the sentence pane with the "More text" control (hidden on tablets)
+      story.insertBefore(el('div', 'ph-head', [el('span', { class: 'label-muted', text: '📖 The story' }), SQ.ui.expandButton(wrap)]), list);
       round.sentences.forEach(function (s, i) {
         var row = el('button', { class: 'dt-row story-text', type: 'button', dataset: { i: i }, onClick: function () { onRow(i); } }, [el('span', { class: 'dt-row-text', text: s })]);
         rows.push(row);
@@ -114,12 +117,12 @@
       });
 
       var fox = el('div', 'dt-fox', [el('span', { class: 'dt-fox-face', text: '🦊' }), el('span', { class: 'dt-glass', text: '🔍' })]);
+      // dt-task is the question area: on phones it scrolls inside itself while the buttons stay pinned under it
       var side = el('div', 'dt-side', [
-        el('div', 'dt-pipwrap', [fox, bubble]),
-        instr, explain, solvedBox,
+        SQ.ui.pscroller(el('div', 'dt-task', [el('div', 'dt-pipwrap', [fox, bubble]), instr, explain, solvedBox])),
         el('div', 'dt-actions', [readBtn, goBtn])
       ]);
-      var wrap = el('div', 'dt', [story, side]);
+      wrap.appendChild(story); wrap.appendChild(side);
       root.appendChild(wrap);
 
       function showQuestion() {
