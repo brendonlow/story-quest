@@ -32,7 +32,7 @@ There are no timers and no fails. A miss gets a friendly nudge and a hint, and e
 
 ## How it is built
 
-Plain HTML, CSS and classic scripts on a global `window.SQ`. No build, no npm, no modules, no CDN, no image files or web fonts: the art is emoji and CSS. Progress is kept in `localStorage` (`storyquest.v1`). Needs iPadOS 14.5 or later.
+Plain HTML, CSS and classic scripts on a global `window.SQ`. No build, no npm, no modules, no CDN, no web fonts, and no image files apart from the home-screen icons in `icons/` (iPhones and iPads need a PNG for Add to Home Screen; `icons/icon.svg` is the original vector master, drawn for this game with no emoji or third-party art): the in-game art is emoji and CSS. Progress is kept in `localStorage` (`storyquest.v1`). Needs iPadOS 14.5 or later.
 
 ## Run it locally
 
