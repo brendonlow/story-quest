@@ -484,3 +484,19 @@ button:focus:not(:focus-visible) { outline: none; }
 .ph .island-card.is-locked .ic-art { grid-row: 1 / span 2; grid-column: 1; align-self: stretch; }
 .ph .island-card.is-locked > .ic-name { grid-column: 2; grid-row: 1; align-self: end; margin: 0; padding-top: 8px; }
 .ph .island-card.is-locked > .ic-stars { grid-column: 2; grid-row: 2; align-self: start; white-space: normal; overflow-wrap: anywhere; min-width: 0; padding-bottom: 8px; }
+
+/* phone landscape map: the trail is rescaled to the height under the header (no scrolling, nothing under the header), not a fixed 360px tall stage */
+.ph-land .map-screen { display: flex; flex-direction: column; }
+.ph-land .map-stage { flex: 1 1 0; min-height: 200px; --stone: 56px; }
+.ph-land .stone-label { font-size: 13px; padding: 2px 8px; }
+
+/* phone landscape home: three compact cards in a row (art band on top, name beneath, then the stars or the locked line), then the OC banner */
+.ph-land .island-row { gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ph-land .island-card, .ph-land .island-card.is-locked { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; padding: 0 8px 8px; gap: 3px; min-height: 0; }
+.ph-land .island-card.has-badge { padding-right: 8px; }
+.ph-land .ic-art, .ph-land .island-card.is-locked .ic-art { width: calc(100% + 16px); height: 54px !important; margin: 0 -8px; align-self: auto; grid-row: auto; font-size: 36px; border-right: 0; border-bottom: 3px solid var(--ink); }
+.ph-land .island-card.is-locked > .ic-name, .ph-land .island-card.is-locked > .ic-stars { grid-column: auto; grid-row: auto; padding: 0; margin: 0; align-self: auto; }
+.ph-land .island-card > .ic-name { font-size: 19px; margin-top: 2px; }
+.ph-land .ic-sticker, .ph-land .ic-lock { top: 5px; right: 6px; margin-top: 0; width: 44px; height: 44px; }
+.ph-land .ic-bar { display: none; }
+.ph-land .home > .oc-banner { min-height: 60px; padding: 6px 14px; }

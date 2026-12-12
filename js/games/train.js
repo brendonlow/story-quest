@@ -190,7 +190,7 @@
       function phoneLayout() {
         var port = SQ.phone.portrait();
         var panel = wrap.querySelector('.tr-story-panel');
-        var cols3 = !port && wrap.classList.contains('has-story') && !!panel && !panel.classList.contains('is-text-open');   // landscape, story open: story | carriages | cards
+        var cols3 = !port && !(wrap.classList.contains('has-story') && panel && panel.classList.contains('is-text-open'));   // landscape: carriages | cards (story | carriages | cards with the story open); More text goes back to one column
         wrap.classList.toggle('is-cols3', cols3);
         var W = (port || cols3 ? scrollEl : playEl).clientWidth;
         if (!W) return;

@@ -437,6 +437,41 @@ function phoneChecker(spec, opt) {
     }
   }
 
+  /* (3k) phone map: every stone, number badge, star badge, label and the chest can be scrolled fully into the area below the header (never
+     clipped by it or under it), and none is cut off sideways */
+  if (spec.map) {
+    var msc = document.querySelector('.map-screen'), mh = document.querySelector('.map-head');
+    if (msc && mh) {
+      var mhb = rect(mh).b, keepTop = msc.scrollTop;
+      Array.prototype.filter.call(msc.querySelectorAll('.stone, .stone-num, .stone-stars, .stone-label, .chest'), visible).forEach(function (e) {
+        var r0 = rect(e);
+        if (r0.t < mhb - TOL && r0.b > mhb + TOL) add(e, 'is cut off by the map header as the map opens (top ' + Math.round(r0.t) + ', header bottom ' + Math.round(mhb) + ')');
+        msc.scrollTop += (r0.t + r0.b) / 2 - (mhb + VH) / 2;
+        var r = rect(e);
+        if (r.t < mhb - TOL || r.b > VH + TOL) add(e, 'cannot be scrolled fully below the map header (top ' + Math.round(r.t) + ', header bottom ' + Math.round(mhb) + ', bottom ' + Math.round(r.b) + ' of ' + VH + ')');
+        else if (r.l < -TOL || r.r > VW + TOL) add(e, 'is cut off sideways on the map (' + Math.round(r.l) + ',' + Math.round(r.r) + ' in ' + VW + ')');
+      });
+      msc.scrollTop = keepTop;
+    }
+  }
+  /* (3j) phone landscape, Story Train (story open or closed): at least two whole carriages and one whole card in view with no scrolling, and the
+     pinned bar covers no carriage or card that is in view */
+  if (land && spec.landCars) {
+    var lc = spec.landCars, lcars = Array.prototype.filter.call(document.querySelectorAll(lc.car), visible), lcards = Array.prototype.filter.call(document.querySelectorAll(lc.card), visible);
+    var wc = lcars.filter(whole).length, wk = lcards.filter(whole).length;
+    if (wc < 2) add(lcars[0] || document.body, 'only ' + wc + ' whole carriage(s) in view without scrolling (landscape)');
+    if (wk < 1) add(lcards[0] || document.body, 'no whole card in view without scrolling (landscape)');
+    var lbar = Array.prototype.filter.call(document.querySelectorAll(lc.bar), visible)[0];
+    if (lbar) {
+      var lb = rect(lbar);
+      lcars.concat(lcards).forEach(function (e) {
+        var r = rect(e), a = scrollersOf(e)[0], vis = a ? clipRect(a) : VP;
+        var t = Math.max(r.t, vis.t), b = Math.min(r.b, vis.b);
+        if (b - t > 2 && r.l < lb.r - 1 && r.r > lb.l + 1 && t < lb.b - 1 && b > lb.t + 1 && !lbar.contains(e)) add(e, 'is overlapped by the pinned ' + label(lbar) + ' (landscape)');
+      });
+    }
+  }
+
   if (spec.ans && spec.ans.length) {
     var any = false;
     spec.ans.forEach(function (sel) {
@@ -561,6 +596,7 @@ const WH_READ = { primary: ['[data-act="wh-got-it"]'], text: [{ sel: '.wh-readsc
 const WH_RETELL = { tokens: { sel: '.wh-tok', minW: 40 }, primary: [], text: [{ sel: '.wh-retellscroll', line: '.wh-tok' }], ans: ['.wh-tok'], ctrl: ['[data-act="story-toggle"]'] };
 const TR_READ = { primary: ['[data-act="jumble"]'], text: [{ sel: '.tr-read-scroll', line: '.tr-story' }], ctrl: ['.read-btn'] };
 const TR_CARS = { car: '.tr-car', card: '.tr-tray .tr-card', toggle: '[data-act="story-toggle"]' };
+const TR_LAND = { car: '.tr-car', card: '.tr-tray .tr-card', bar: '.tr-bar' };
 const TR_PLAY = { primary: ['[data-act="go"]'], text: [], ans: ['.tr-card', '.tr-slot'], ctrl: ['.tr-card', '.tr-car', '[data-act="go"]', '[data-act="story-toggle"]'] };
 const PIC = { primary: ['.pic-tada'], text: [{ sel: '.pic-sents', line: '.pic-sent' }], ans: ['.pic-sticker'], ctrl: ['.pic-slot', '.pic-sticker', '.pic-tada'] };
 const withSpec = (b, x) => ({ ...b, ...x, text: [...(b.text || []), ...(x.text || [])], ctrl: [...(b.ctrl || []), ...(x.ctrl || [])], ans: [...(b.ans || []), ...(x.ans || [])] });
@@ -626,8 +662,8 @@ function buildStates() {
     add(`whoops${i}-chooser-story`, st('whoops') + gotIt + tog + chooser + ' return 1', withSpec(WH_RETELL, { primary: ['.wh-opt'], text: [{ sel: '.wh-story .sp-body', line: '.sp-text' }], ptext: [{ sel: '.wh-story .sp-body', line: '.sp-text' }], ctrl: ['.wh-chooser', '.wh-opt', '.wh-story .read-btn'] }));
     const jumble = `document.querySelector('[data-act="jumble"]').click();`;
     add(`train${i}-read`, st('train') + ' return 1', withSpec(TR_READ, { contrast: i === 0 }));
-    add(`train${i}-play`, st('train') + jumble + ' return 1', TR_PLAY);
-    add(`train${i}-play-story`, st('train') + jumble + tog + ' return 1', withSpec(TR_PLAY, { text: [{ sel: '.tr-story-panel .sp-body', line: '.sp-text' }], ctrl: ['.tr-story-panel .read-btn'], cars: TR_CARS }));
+    add(`train${i}-play`, st('train') + jumble + ' return 1', { ...TR_PLAY, landCars: TR_LAND });
+    add(`train${i}-play-story`, st('train') + jumble + tog + ' return 1', withSpec(TR_PLAY, { text: [{ sel: '.tr-story-panel .sp-body', line: '.sp-text' }], ctrl: ['.tr-story-panel .read-btn'], cars: TR_CARS, landCars: TR_LAND }));
     add(`picture${i}`, st('picture') + ' return 1', withSpec(PIC, { contrast: i === 0 }));
     // a nudge bubble in the longest wording: it must cover no control (phones check this)
     for (const g of ['detective', 'pages', 'whoops', 'train', 'picture']) {
